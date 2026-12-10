@@ -1,0 +1,478 @@
+"use client";
+
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowDown,
+  ArrowUp,
+  Download,
+  Edit3,
+  FileUp,
+  PenTool,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload,
+  Volume2,
+} from "lucide-react";
+import { personalVocabApi } from "@/lib/api-client";
+import { speakWord } from "@/lib/speech";
+import { formatWordMeaning } from "@/lib/format";
+import { useToast } from "@/components/ToastProvider";
+import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+
+const STATUS_CYCLE = ["unlearned", "learning", "mastered"] as const;
+const STATUS_TEXT: Record<string, { label: string; cls: string }> = {
+  unlearned: { label: "未学习", cls: "bg-[#f4f4f5] text-[#52525b]" },
+  learning: { label: "学习中", cls: "bg-[#e0edfc] text-[#195899]" },
+  mastered: { label: "已掌握", cls: "bg-[#dcfce7] text-[#166534]" },
+};
+
+function MyVocabulariesInner() {
+  const sp = useSearchParams();
+  const initialVocabId = sp.get("vocabId");
+  const toast = useToast();
+  const [vocabs, setVocabs] = useState<any[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(initialVocabId);
+  const [words, setWords] = useState<any[]>([]);
+  const [newName, setNewName] = useState("");
+  const [importText, setImportText] = useState("");
+
+  // Edit vocab rename state
+  const [editingVocabId, setEditingVocabId] = useState<string | null>(null);
+  const [editingVocabName, setEditingVocabName] = useState("");
+
+  // Edit single word state
+  const [editingWord, setEditingWord] = useState<any | null>(null);
+  const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
+
+  const loadList = useCallback(async () => {
+    const res = await personalVocabApi.list();
+    const list = res.data || [];
+    setVocabs(list);
+    setActiveId((prev) => (prev && list.some((v: any) => v.id === prev) ? prev : list[0]?.id ?? null));
+  }, []);
+
+  const loadWords = useCallback(async (id: string) => {
+    const res = await personalVocabApi.getWords(id);
+    setWords(res.data || []);
+  }, []);
+
+  useEffect(() => {
+    loadList();
+  }, [loadList]);
+
+  useEffect(() => {
+    if (activeId) loadWords(activeId);
+    else setWords([]);
+  }, [activeId, loadWords]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    const res = await personalVocabApi.create(newName.trim());
+    setNewName("");
+    toast.success("自建词库已创建");
+    await loadList();
+    setActiveId(res.data.id);
+  };
+
+  const handleRenameSave = async (id: string) => {
+    if (!editingVocabName.trim()) return;
+    await personalVocabApi.update(id, { name: editingVocabName.trim() });
+    setEditingVocabId(null);
+    toast.success("词库已重命名");
+    await loadList();
+  };
+
+  const handleMove = async (idx: number, dir: -1 | 1) => {
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= vocabs.length) return;
+    const copy = [...vocabs];
+    [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+    setVocabs(copy);
+    await personalVocabApi.saveOrder(copy.map((v) => v.id));
+  };
+
+  const handleImport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeId || !importText.trim()) return;
+    const res = await personalVocabApi.importText(activeId, importText);
+    setImportText("");
+    toast.success(`成功导入 ${res.data.imported} 个词条`);
+    await Promise.all([loadWords(activeId), loadList()]);
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeId) return;
+    const raw = await file.text();
+    const cleaned = raw
+      .split(/\r?\n/)
+      .filter((line, i) => !(i === 0 && /^word\s*,/i.test(line.trim())))
+      .join("\n");
+    const res = await personalVocabApi.importText(activeId, cleaned);
+    toast.success(`已从文件「${file.name}」导入 ${res.data.imported} 个词条`);
+    e.target.value = "";
+    await Promise.all([loadWords(activeId), loadList()]);
+  };
+
+  const handleCycleStatus = async (w: any) => {
+    const cur = STATUS_CYCLE.indexOf(w.status || "unlearned");
+    const nextStatus = STATUS_CYCLE[(cur + 1) % STATUS_CYCLE.length];
+    await personalVocabApi.updateWord(w.id, { status: nextStatus });
+    setWords((prev) => prev.map((item) => (item.id === w.id ? { ...item, status: nextStatus } : item)));
+  };
+
+  const handleSaveWordEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWord) return;
+    await personalVocabApi.updateWord(editingWord.id, {
+      word: editingWord.word,
+      phonetic: editingWord.phonetic,
+      meaning: editingWord.meaning,
+      example: editingWord.example,
+    });
+    setEditingWord(null);
+    toast.success("词条已更新");
+    if (activeId) await loadWords(activeId);
+  };
+
+  const handleDeleteVocab = async (id: string) => {
+    await personalVocabApi.remove(id);
+    toast.success("词库已删除");
+    await loadList();
+  };
+
+  const handleDeleteWord = async (wordId: string) => {
+    await personalVocabApi.removeWord(wordId);
+    setWords((prev) => prev.filter((w) => w.id !== wordId));
+    await loadList();
+  };
+
+  const activeVocab = vocabs.find((v) => v.id === activeId);
+  const navWords: QuickCardWord[] = words.map((w) => ({
+    id: w.id,
+    word: w.word,
+    phonetic: w.phonetic,
+    meaning: w.meaning,
+    example: w.example,
+    status: w.status || "unlearned",
+    source: "personal" as const,
+    vocabulary_id: activeId || undefined,
+    vocabulary_name: activeVocab ? `我的词库 · ${activeVocab.name}` : "我的自建词库",
+  }));
+
+  return (
+    <main className="mx-auto grid w-full gap-6 px-4 pb-20 pt-6 sm:px-6 md:grid-cols-[300px_minmax(0,1fr)] lg:px-8 2xl:px-10">
+      <section className="space-y-4">
+        <div className="glass-panel rounded-[26px] p-5">
+          <h1 className="text-lg font-semibold">我的自建词库</h1>
+          <form onSubmit={handleCreate} className="mt-3 flex gap-2">
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="新建词库名称"
+              className="h-10 min-w-0 flex-1 rounded-full border border-[#dedee0] px-3.5 text-xs outline-none focus:border-[#1d1d1f]"
+            />
+            <button
+              type="submit"
+              className="inline-flex h-10 items-center gap-1 rounded-full bg-[#1d1d1f] px-3.5 text-xs font-medium text-white"
+            >
+              <Plus className="h-3.5 w-3.5" /> 新建
+            </button>
+          </form>
+
+          <ul className="mt-4 space-y-1.5">
+            {vocabs.map((v, idx) => (
+              <li
+                key={v.id}
+                className={`rounded-xl px-3 py-2.5 text-xs transition ${
+                  v.id === activeId ? "bg-[#1d1d1f] text-white" : "hover:bg-[#f5f5f7]"
+                }`}
+              >
+                {editingVocabId === v.id ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      value={editingVocabName}
+                      onChange={(e) => setEditingVocabName(e.target.value)}
+                      className="h-7 min-w-0 flex-1 rounded-lg bg-white px-2 text-xs text-[#101113] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRenameSave(v.id)}
+                      className="rounded-lg bg-[#3079d7] px-2 py-1 text-[11px] text-white"
+                    >
+                      保存
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(v.id)}
+                      className="min-w-0 flex-1 truncate text-left font-medium"
+                    >
+                      {v.name} <span className="opacity-70">({v.word_count})</span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMove(idx, -1)}
+                        className="p-1 opacity-70 hover:opacity-100 disabled:opacity-25"
+                        title="上移"
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === vocabs.length - 1}
+                        onClick={() => handleMove(idx, 1)}
+                        className="p-1 opacity-70 hover:opacity-100 disabled:opacity-25"
+                        title="下移"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVocabId(v.id);
+                          setEditingVocabName(v.name);
+                        }}
+                        className="p-1 opacity-70 hover:opacity-100"
+                        title="重命名"
+                      >
+                        <Edit3 className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVocab(v.id)}
+                        className="p-1 opacity-70 hover:opacity-100"
+                        title="删除词库"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="space-y-5">
+        {activeId && activeVocab ? (
+          <>
+            <div className="glass-panel rounded-[26px] p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-[#101113]">{activeVocab.name}</h2>
+                  <p className="mt-0.5 text-xs text-[#696a6d]">
+                    共 {words.length} 个词条 · 支持批量粘贴、CSV/TXT 上传导入与听写练习
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {words.length > 0 && (
+                    <Link
+                      href={`/practice?source=personal&vocab=${activeId}`}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-xs font-medium text-white"
+                    >
+                      <PenTool className="h-3.5 w-3.5" /> 听写此词库
+                    </Link>
+                  )}
+                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e5e5e6] bg-[#fafafa] px-3.5 text-xs font-medium text-[#101113] hover:bg-[#f0f0f2]">
+                    <FileUp className="h-3.5 w-3.5" /> 上传 CSV / TXT
+                    <input
+                      type="file"
+                      accept=".csv,.txt"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <a
+                    href={personalVocabApi.templateUrl("csv")}
+                    download
+                    className="inline-flex h-9 items-center gap-1 rounded-full border border-[#e5e5e6] px-3 text-xs text-[#52525b] hover:bg-[#f5f5f7]"
+                  >
+                    <Download className="h-3.5 w-3.5" /> 模板
+                  </a>
+                </div>
+              </div>
+
+              <form onSubmit={handleImport} className="mt-4 space-y-3 border-t border-[#f0f0f2] pt-4">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#52525b]">
+                  <Upload className="h-3.5 w-3.5" /> 粘贴文本批量导入（每行如 <code>word - 释义</code>）
+                </p>
+                <textarea
+                  rows={3}
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder={"resilient - 有韧性的\nsymbiosis - 共生关系"}
+                  className="w-full rounded-2xl border border-[#dedee0] p-3.5 text-xs outline-none focus:border-[#1d1d1f]"
+                />
+                <button
+                  type="submit"
+                  disabled={!importText.trim()}
+                  className="h-9 rounded-full bg-[#1d1d1f] px-5 text-xs font-medium text-white disabled:opacity-45"
+                >
+                  导入到当前词库
+                </button>
+              </form>
+            </div>
+
+            <div className="space-y-2">
+              {words.map((w) => {
+                const st = STATUS_TEXT[w.status || "unlearned"] || STATUS_TEXT.unlearned;
+                return (
+                  <div
+                    key={w.id}
+                    className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-[22px] p-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <strong className="text-base">{w.word}</strong>
+                        {w.phonetic && <span className="text-xs text-[#696a6d]">{w.phonetic}</span>}
+                        <button
+                          type="button"
+                          onClick={() => handleCycleStatus(w)}
+                          title="点击切换掌握度"
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${st.cls}`}
+                        >
+                          {st.label}
+                        </button>
+                      </div>
+                      <p className="mt-1 text-xs text-[#52525b]">{formatWordMeaning("", w.meaning)}</p>
+                      {w.example && <p className="mt-0.5 text-[11px] text-[#8e8e93]">{w.example}</p>}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPanelWord(navWords.find((nw) => nw.id === w.id) || null)
+                        }
+                        className="glass-pill-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium text-[#1759a8]"
+                      >
+                        <Sparkles className="h-3 w-3" /> 速记卡
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => speakWord(w.word)}
+                        className="glass-pill inline-flex h-8 w-8 items-center justify-center rounded-full"
+                      >
+                        <Volume2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingWord({ ...w })}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#f5f5f7] text-[#3f3f46]"
+                        title="编辑词条"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWord(w.id)}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#71717a] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+              {!words.length && (
+                <p className="py-10 text-center text-sm text-[#696a6d]">当前词库暂无单词</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="py-16 text-center text-sm text-[#696a6d]">请先在左侧新建一个词库</p>
+        )}
+      </section>
+
+      {/* Edit single word modal */}
+      {editingWord && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md"
+          onClick={() => setEditingWord(null)}
+        >
+          <form
+            onSubmit={handleSaveWordEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="glass-popover animate-glass-pop w-full max-w-md space-y-3 rounded-[28px] p-6"
+          >
+            <h3 className="text-base font-semibold">编辑词条</h3>
+            <input
+              value={editingWord.word}
+              onChange={(e) => setEditingWord({ ...editingWord, word: e.target.value })}
+              placeholder="英文单词"
+              className="h-10 w-full rounded-xl border border-[#dedee0] px-3 text-sm"
+            />
+            <input
+              value={editingWord.phonetic || ""}
+              onChange={(e) => setEditingWord({ ...editingWord, phonetic: e.target.value })}
+              placeholder="音标（可选）"
+              className="h-10 w-full rounded-xl border border-[#dedee0] px-3 text-sm"
+            />
+            <input
+              value={editingWord.meaning || ""}
+              onChange={(e) => setEditingWord({ ...editingWord, meaning: e.target.value })}
+              placeholder="中文释义"
+              className="h-10 w-full rounded-xl border border-[#dedee0] px-3 text-sm"
+            />
+            <textarea
+              rows={2}
+              value={editingWord.example || ""}
+              onChange={(e) => setEditingWord({ ...editingWord, example: e.target.value })}
+              placeholder="例句（可选）"
+              className="w-full rounded-xl border border-[#dedee0] p-3 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingWord(null)}
+                className="h-9 rounded-full border border-[#e5e5e6] px-4 text-xs"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="h-9 rounded-full bg-[#1d1d1f] px-5 text-xs font-medium text-white"
+              >
+                保存修改
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <WordAiMemoryPanel
+        open={Boolean(panelWord)}
+        word={panelWord}
+        wordsList={navWords}
+        currentIndex={panelWord ? navWords.findIndex((nw) => nw.id === panelWord.id) : -1}
+        onSelectWord={(w) => setPanelWord(w)}
+        onClose={() => setPanelWord(null)}
+        onUpdateStatus={async (w, status) => {
+          if (!w.id) return;
+          await personalVocabApi.updateWord(String(w.id), { status });
+          setWords((prev) =>
+            prev.map((item) => (item.id === w.id ? { ...item, status } : item))
+          );
+          setPanelWord((prev) => (prev && prev.id === w.id ? { ...prev, status } : prev));
+        }}
+      />
+    </main>
+  );
+}
+
+export default function MyVocabulariesPage() {
+  return (
+    <Suspense fallback={<div className="py-16 text-center text-sm text-[#696a6d]">加载中…</div>}>
+      <MyVocabulariesInner />
+    </Suspense>
+  );
+}

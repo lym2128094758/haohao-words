@@ -1,0 +1,492 @@
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import { NextRequest } from "next/server";
+import { SEED_WORDS, VOCABULARY_BOOKS, VOCABULARY_GROUPS, WordItem } from "./seed-words";
+
+export interface UserRecord {
+  id: number;
+  phone: string | null;
+  email: string | null;
+  status: "active" | "inactive" | "banned" | "suspended";
+  role: "user" | "admin";
+  avatar_url: string;
+  created_at: string;
+}
+
+export interface PaymentRecord {
+  out_trade_no: string;
+  user_id: number;
+  plan_code: string;
+  payment_type: "wxpay";
+  amount_fen: number;
+  status: "pending" | "paid" | "failed" | "closed" | "refunded";
+  qr_code: string;
+  pay_url: string;
+  h5_url: string;
+  created_at: string;
+  paid_at: string | null;
+}
+
+export interface RedeemBatch {
+  id: string;
+  plan_code: string;
+  quantity: number;
+  created_at: string;
+  voided: boolean;
+}
+
+export interface RedeemCodeRecord {
+  code: string;
+  batch_id: string;
+  plan_code: string;
+  status: "unused" | "used" | "voided";
+  used_by: number | null;
+  used_at: string | null;
+}
+
+export interface PersonalVocabWord {
+  id: string;
+  vocab_id: string;
+  word: string;
+  phonetic: string;
+  meaning: string;
+  example: string;
+  status: "unlearned" | "learning" | "mastered";
+  wrong_count: number;
+  created_at: string;
+}
+
+export interface PersonalVocab {
+  id: string;
+  user_id: number;
+  name: string;
+  description: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface WrongWordRecord {
+  id: string;
+  user_id: number;
+  word_id: number;
+  vocabulary_id: string;
+  word: string;
+  phonetic: string;
+  meaning: string;
+  practice_type: string;
+  wrong_count: number;
+  last_wrong_at: string;
+}
+
+export type RecallMode = "en2zh" | "zh2en" | "audio" | "cloze";
+export type FsrsRatingName = "Again" | "Hard" | "Good" | "Easy";
+
+export interface SerializedFsrsCard {
+  due: string;
+  stability: number;
+  difficulty: number;
+  scheduled_days: number;
+  learning_steps: number;
+  reps: number;
+  lapses: number;
+  state: number;
+  last_review?: string | null;
+}
+
+export interface FsrsCardStateRecord {
+  key: string;
+  user_id: number;
+  card_id: string;
+  word_id: number | null;
+  personal_word_id: string | null;
+  word: string;
+  vocabulary_id: string;
+  mode: RecallMode;
+  card: SerializedFsrsCard;
+  algorithm_version: string;
+  updated_at: string;
+}
+
+export interface FsrsReviewLogRecord {
+  id: string;
+  review_event_id: string;
+  user_id: number;
+  card_id: string;
+  word_id: number | null;
+  personal_word_id?: string | null;
+  word: string;
+  vocabulary_id: string;
+  mode: RecallMode;
+  rating: FsrsRatingName;
+  hint_level: number;
+  response_ms: number;
+  reviewed_at: string;
+  previous_state: SerializedFsrsCard | null;
+  next_state: SerializedFsrsCard;
+  previous_word_status?: "unlearned" | "learning" | "mastered";
+  due_at: string;
+  undone_at: string | null;
+}
+
+export interface FsrsUserSettings {
+  request_retention: number;
+  daily_new_limit: number;
+  daily_review_limit: number;
+  rating_mode: "simple" | "pro";
+  card_theme: "glass" | "dark";
+  enable_haptics: boolean;
+  auto_play_audio: boolean;
+}
+
+export interface AiBatchStoryRecord {
+  id: string;
+  user_id: number;
+  title: string;
+  genre: string;
+  genre_label: string;
+  words: { word: string; phonetic?: string; meaning: string; word_id?: number | null }[];
+  content: string;
+  source_type: string;
+  created_at: string;
+}
+
+export interface PracticeSession {
+  id: string;
+  user_id: number;
+  vocabulary_id: string;
+  practice_type: string;
+  total_questions: number;
+  correct_answers: number;
+  wrong_answers: number;
+  duration_seconds: number;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface DbSchema {
+  nextUserId: number;
+  trialDays: number;
+  users: UserRecord[];
+  sessions: Record<string, number>; // token -> userId
+  otps: Record<
+    string,
+    { code: string; expiresAt: number; sentAt?: number; attempts?: number; channel: "phone" | "email" }
+  >;
+  plans?: any[];
+  grants?: any[];
+  payments?: any[];
+  batches?: any[];
+  codes?: any[];
+  wordStatuses: Record<string, Record<number, "unlearned" | "learning" | "mastered">>; // userId -> wordId -> status
+  newWords: Record<string, number[]>; // userId -> wordIds
+  wrongWords: WrongWordRecord[];
+  personalVocabs: PersonalVocab[];
+  personalWords: PersonalVocabWord[];
+  practiceSessions: PracticeSession[];
+  pageViews: { id: string; account?: number; feature?: string; metric?: string; source?: string; book?: string; ts: string }[];
+  studySegments: { segment_id: string; session_id: string; user_id: number; started_at: string; ended_at: string }[];
+  studyEvents?: { event_id: string; user_id: number; word_id: number; activity_type: string; ts: string }[];
+  devices: { device_id: string; user_id: number; device_type: string; occurred_at: number }[];
+  clientErrors: { ts: string; payload: unknown }[];
+  vocabPreferences?: Record<string, {
+    sort?: string;
+    layout?: string;
+    pageSize?: number;
+    hideMeaning?: boolean;
+    gridCols?: string;
+    showLeftSidebar?: boolean;
+    showRightPanel?: boolean;
+  }>;
+  practicePreferences?: Record<string, {
+    accent?: "en-US" | "en-GB";
+    rate?: number;
+    autoPlayOnClick?: boolean;
+    autoPlayInPractice?: boolean;
+    defaultCount?: number;
+  }>;
+  aiConfig?: {
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+  };
+  aiCache?: Record<string, { content: string; generated_at: string; source_type: string }>;
+  aiStories?: AiBatchStoryRecord[];
+  fsrsCardStates?: Record<string, FsrsCardStateRecord>;
+  fsrsReviewLogs?: FsrsReviewLogRecord[];
+  fsrsSettings?: Record<string, FsrsUserSettings>;
+}
+
+const DATA_DIR = path.join(process.cwd(), "data");
+const DB_PATH = path.join(DATA_DIR, "db.json");
+const BASE32_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function generateRedeemCode(): string {
+  const bytes = crypto.randomBytes(18);
+  let out = "";
+  for (let i = 0; i < 18; i++) {
+    out += BASE32_ALPHABET[bytes[i] % BASE32_ALPHABET.length];
+  }
+  return out;
+}
+
+export function generateAvatarSeed(): string {
+  return `na1.${crypto.randomBytes(16).toString("hex")}`;
+}
+
+function createInitialDb(): DbSchema {
+  const now = new Date().toISOString();
+  const demoBatchId = "batch_demo_001";
+  return {
+    nextUserId: 2,
+    trialDays: 7,
+    users: [
+      {
+        id: 1,
+        phone: "13800138000",
+        email: "demo@haohaowords.local",
+        status: "active",
+        role: "admin",
+        avatar_url: generateAvatarSeed(),
+        created_at: now,
+      },
+    ],
+    sessions: {},
+    otps: {},
+    plans: [
+      { code: "year_1", kind: "fixed", duration_months: 12, price_fen: 9900, link: null },
+      { code: "year_3", kind: "fixed", duration_months: 36, price_fen: 19800, link: null },
+      { code: "year_5", kind: "fixed", duration_months: 60, price_fen: 29700, link: null },
+      { code: "lifetime", kind: "lifetime", duration_months: null, price_fen: 32900, link: null },
+    ],
+    grants: [
+      {
+        id: "grant_demo_trial_1",
+        user_id: 1,
+        plan_code: "trial_7d",
+        kind: "fixed",
+        duration_months: null,
+        source: "trial",
+        granted_at: now,
+        ends_at: new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
+        revoked: false,
+        acknowledged: true,
+      },
+      {
+        id: "grant_demo_reward_1",
+        user_id: 1,
+        plan_code: "reward_3m",
+        kind: "fixed",
+        duration_months: 3,
+        source: "activity",
+        granted_at: now,
+        ends_at: new Date(Date.now() + 97 * 86400 * 1000).toISOString(),
+        revoked: false,
+        acknowledged: false,
+      },
+    ],
+    payments: [],
+    batches: [
+      {
+        id: demoBatchId,
+        plan_code: "year_1",
+        quantity: 3,
+        created_at: now,
+        voided: false,
+      },
+    ],
+    codes: [
+      { code: "HHW2626YEARAAAA222", batch_id: demoBatchId, plan_code: "year_1", status: "unused", used_by: null, used_at: null },
+      { code: "HHW2626YEARBBBB333", batch_id: demoBatchId, plan_code: "year_3", status: "unused", used_by: null, used_at: null },
+      { code: "HHW2626PERMCCCC999", batch_id: demoBatchId, plan_code: "lifetime", status: "unused", used_by: null, used_at: null },
+    ],
+    wordStatuses: {
+      "1": {
+        1: "learning",
+        2: "mastered",
+        3: "learning",
+        5: "learning",
+        6: "mastered",
+      },
+    },
+    newWords: {
+      "1": [1, 3, 7],
+    },
+    wrongWords: [
+      {
+        id: "ww_demo_1",
+        user_id: 1,
+        word_id: 1,
+        vocabulary_id: "cet4-core",
+        word: "abandon",
+        phonetic: "/əˈbændən/",
+        meaning: "放弃；遗弃；中止",
+        practice_type: "dictation",
+        wrong_count: 2,
+        last_wrong_at: now,
+      },
+      {
+        id: "ww_demo_2",
+        user_id: 1,
+        word_id: 5,
+        vocabulary_id: "cet4-core",
+        word: "concentrate",
+        phonetic: "/ˈkɒnsəntreɪt/",
+        meaning: "集中注意力；专心；浓缩",
+        practice_type: "dictation",
+        wrong_count: 1,
+        last_wrong_at: now,
+      },
+    ],
+    personalVocabs: [
+      {
+        id: "pv_demo_1",
+        user_id: 1,
+        name: "阅读高频生词",
+        description: "日常精读英文文章时摘录的表达",
+        sort_order: 0,
+        created_at: now,
+      },
+    ],
+    personalWords: [
+      {
+        id: "pw_demo_1",
+        vocab_id: "pv_demo_1",
+        word: "serendipity",
+        phonetic: "/ˌserənˈdɪpəti/",
+        meaning: "意外发现珍奇事物的运气；机缘巧合",
+        example: "Meeting my mentor on that train was pure serendipity.",
+        status: "learning",
+        wrong_count: 0,
+        created_at: now,
+      },
+      {
+        id: "pw_demo_2",
+        vocab_id: "pv_demo_1",
+        word: "ephemeral",
+        phonetic: "/ɪˈfemərəl/",
+        meaning: "短暂的；转瞬即逝的",
+        example: "Cherry blossoms are celebrated precisely because they are ephemeral.",
+        status: "unlearned",
+        wrong_count: 0,
+        created_at: now,
+      },
+    ],
+    practiceSessions: [],
+    pageViews: [],
+    studySegments: [],
+    devices: [],
+    clientErrors: [],
+  };
+}
+
+export function resolveAiConfig(db: DbSchema): {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  source: "db" | "env" | "none";
+} {
+  const dbCfg = db.aiConfig;
+  if (dbCfg?.baseUrl && dbCfg?.apiKey && dbCfg?.model) {
+    return {
+      baseUrl: dbCfg.baseUrl.trim().replace(/\/+$/, ""),
+      apiKey: dbCfg.apiKey.trim(),
+      model: dbCfg.model.trim(),
+      source: "db",
+    };
+  }
+  const envUrl = (process.env.AI_BASE_URL || "").trim().replace(/\/+$/, "");
+  const envKey = (process.env.AI_API_KEY || "").trim();
+  const envModel = (process.env.AI_MODEL || "").trim();
+  if (envUrl && envKey && envModel) {
+    return {
+      baseUrl: envUrl,
+      apiKey: envKey,
+      model: envModel,
+      source: "env",
+    };
+  }
+  return {
+    baseUrl: dbCfg?.baseUrl || envUrl || "",
+    apiKey: dbCfg?.apiKey || envKey || "",
+    model: dbCfg?.model || envModel || "deepseek-chat",
+    source: "none",
+  };
+}
+
+export function buildChatCompletionsUrl(baseUrl: string): string {
+  const clean = baseUrl.trim().replace(/\/+$/, "");
+  if (clean.endsWith("/chat/completions")) return clean;
+  try {
+    const parsed = new URL(clean);
+    if (!parsed.pathname || parsed.pathname === "/") {
+      return `${clean}/v1/chat/completions`;
+    }
+  } catch {}
+  return `${clean}/chat/completions`;
+}
+
+export function readDb(): DbSchema {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(DB_PATH)) {
+    const initial = createInitialDb();
+    fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
+    return initial;
+  }
+  try {
+    return JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as DbSchema;
+  } catch {
+    const initial = createInitialDb();
+    fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
+    return initial;
+  }
+}
+
+export function writeDb(db: DbSchema): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  const serialized = JSON.stringify(db, null, 2);
+  const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, serialized, "utf8");
+    fs.renameSync(tmpPath, DB_PATH);
+  } catch {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {}
+    fs.writeFileSync(DB_PATH, serialized, "utf8");
+  }
+}
+
+export function extractToken(req: NextRequest): string | null {
+  const auth = req.headers.get("authorization");
+  if (auth && auth.startsWith("Bearer ")) {
+    const t = auth.slice(7).trim();
+    if (t) return t;
+  }
+  const cookieToken = req.cookies.get("auth_token")?.value;
+  return cookieToken || null;
+}
+
+export function getAuthUser(req: NextRequest, db: DbSchema): UserRecord | null {
+  const token = extractToken(req);
+  if (!token) return null;
+  const userId = db.sessions[token];
+  if (!userId) return null;
+  return db.users.find((u) => u.id === userId) || null;
+}
+
+export function getAllPublicWords(): WordItem[] {
+  return SEED_WORDS;
+}
+
+export function getPublicBooks() {
+  return VOCABULARY_BOOKS;
+}
+
+export function getPublicGroups() {
+  return VOCABULARY_GROUPS;
+}
