@@ -1,0 +1,20 @@
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Local runtime user database & backups
+data/db.json
+data/db.*.json
+backup/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,9 @@
+{
+  "name": "好好记单词",
+  "short_name": "好好记单词",
+  "description": "英语全大纲词库学习、听写默写、生词错词本与 AI 多风格助记",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fdfdfd",
+  "theme_color": "#1d1d1f"
+}
