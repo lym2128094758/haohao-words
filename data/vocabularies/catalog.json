@@ -1,0 +1,242 @@
+[
+  {
+    "id": "pep-xiaoxue",
+    "group_id": "school",
+    "name": "人教版小学英语全集",
+    "subtitle": "三至六年级上下册课标全库",
+    "description": "完整收录人教版小学英语 3-6 年级全部单元单词，配音标、释义与例句。",
+    "level": "小学",
+    "total_words": 819,
+    "cover_color": "#16a34a"
+  },
+  {
+    "id": "chuzhong-core",
+    "group_id": "school",
+    "name": "初中英语全大纲词库",
+    "subtitle": "中考大纲完整必背词汇",
+    "description": "合并中考顺序全库与高频核心词，附真题例句、搭配与记忆口诀。",
+    "level": "初中",
+    "total_words": 1987,
+    "cover_color": "#0284c7"
+  },
+  {
+    "id": "highschool-core",
+    "group_id": "school",
+    "name": "高中课标 / 高考 3500 全库",
+    "subtitle": "高考完整大纲与课标词汇",
+    "description": "融合高考 3500 大纲词表与高中必修/选修全量词汇，冲刺高考阅读写作。",
+    "level": "高中",
+    "total_words": 4032,
+    "cover_color": "#be123c"
+  },
+  {
+    "id": "ket-pet",
+    "group_id": "school",
+    "name": "剑桥 KET / PET 核心全库",
+    "subtitle": "剑桥通用英语五级基础与进阶",
+    "description": "完整覆盖剑桥 KET 与 PET 官方词汇表，适配青少年英语考级。",
+    "level": "剑桥",
+    "total_words": 1652,
+    "cover_color": "#0d9488"
+  },
+  {
+    "id": "cet4-core",
+    "group_id": "exam",
+    "name": "CET-4 大学英语四级全大纲",
+    "subtitle": "四级完整词汇 + 星火巧记",
+    "description": "合并四级全量大纲词库、核心高频词与星火巧记四级，覆盖全部考点词汇与例句。",
+    "level": "四级",
+    "total_words": 5164,
+    "cover_color": "#2563eb"
+  },
+  {
+    "id": "cet6-core",
+    "group_id": "exam",
+    "name": "CET-6 大学英语六级全大纲",
+    "subtitle": "六级完整词汇 + 星火巧记",
+    "description": "合并六级全量大纲词库、核心高频词与星火巧记六级，附真题例句、搭配与助记口诀。",
+    "level": "六级",
+    "total_words": 7177,
+    "cover_color": "#4f46e5"
+  },
+  {
+    "id": "kaoyan-core",
+    "group_id": "exam",
+    "name": "考研英语全大纲 + 红宝书",
+    "subtitle": "考研顺序全库 + 2025/2026 红宝书",
+    "description": "合并考研完整大纲与 2025/2026 考研红宝书全量词汇，强化学术阅读与熟词僻义。",
+    "level": "考研",
+    "total_words": 6833,
+    "cover_color": "#7c3aed"
+  },
+  {
+    "id": "tem4-core",
+    "group_id": "exam",
+    "name": "英语专四（TEM-4）全库",
+    "subtitle": "英语专业四级大纲完整词表",
+    "description": "面向英语专业四级备考的完整词汇表，涵盖文学、新闻与专业表达。",
+    "level": "专四",
+    "total_words": 4025,
+    "cover_color": "#9333ea"
+  },
+  {
+    "id": "tem8-core",
+    "group_id": "exam",
+    "name": "英语专八（TEM-8）全库",
+    "subtitle": "英语专业八级万词完整大库",
+    "description": "高阶英语专业八级完整词库，大幅拓展地道书面语与高级学术词汇量。",
+    "level": "专八",
+    "total_words": 12197,
+    "cover_color": "#6d28d9"
+  },
+  {
+    "id": "zhuanshengben",
+    "group_id": "exam",
+    "name": "专升本 / 自考 / PETS-3 全库",
+    "subtitle": "统招专升本、自考与公共英语三级",
+    "description": "整合专插本/专升本、自考英语与 PETS-3 核心词库，一站式备考。",
+    "level": "专升本",
+    "total_words": 4922,
+    "cover_color": "#0891b2"
+  },
+  {
+    "id": "ielts-high",
+    "group_id": "abroad",
+    "name": "雅思 IELTS 全量词库",
+    "subtitle": "雅思顺序全库 + 新东方 7000 + 核心词",
+    "description": "合并雅思完整大纲、新东方 7000 词与听力阅读场景高频词，附例句与搭配。",
+    "level": "雅思",
+    "total_words": 10922,
+    "cover_color": "#0f766e"
+  },
+  {
+    "id": "toefl-academic",
+    "group_id": "abroad",
+    "name": "托福 TOEFL 全量学术词库",
+    "subtitle": "托福完整全库 + 张红岩分类词",
+    "description": "合并托福万词全库与张红岩托福分类词表，全面覆盖理工与人文讲座学科词汇。",
+    "level": "托福",
+    "total_words": 11382,
+    "cover_color": "#b45309"
+  },
+  {
+    "id": "gre-core",
+    "group_id": "abroad",
+    "name": "GRE 核心全量词库",
+    "subtitle": "GRE 全库 + 要你命 3000 + 词以类记",
+    "description": "合并 GRE 核心词库、再要你命 3000 与词以类记，系统攻克填空与阅读。",
+    "level": "GRE",
+    "total_words": 9783,
+    "cover_color": "#c2410c"
+  },
+  {
+    "id": "sat-core",
+    "group_id": "abroad",
+    "name": "SAT 全量学术词库",
+    "subtitle": "美国本科入学考试完整词汇",
+    "description": "合并 SAT 顺序全库与高频核心词，覆盖阅读长难句与修辞分析词汇。",
+    "level": "SAT",
+    "total_words": 4465,
+    "cover_color": "#d97706"
+  },
+  {
+    "id": "gmat-core",
+    "group_id": "abroad",
+    "name": "GMAT 商科核心词库",
+    "subtitle": "GMAT 逻辑、阅读与商科高频词",
+    "description": "专为 GMAT 备考打造的商科逻辑与批判性阅读高频核心词汇。",
+    "level": "GMAT",
+    "total_words": 3047,
+    "cover_color": "#b91c1c"
+  },
+  {
+    "id": "pte-core",
+    "group_id": "abroad",
+    "name": "PTE 学术英语全量词库",
+    "subtitle": "PTE 基础 + 高阶 + WFD 高频词",
+    "description": "整合 PTE 初高阶完整词表与听写高频词，适配澳洲/英国留学移民备考。",
+    "level": "PTE",
+    "total_words": 5421,
+    "cover_color": "#0284c7"
+  },
+  {
+    "id": "nce-1",
+    "group_id": "nce",
+    "name": "新概念英语第一册",
+    "subtitle": "英语初阶 · 夯实语音与基础句型",
+    "description": "完整收录新概念英语第一册全部课文词汇，适合零基础与入门夯实。",
+    "level": "新概念1",
+    "total_words": 870,
+    "cover_color": "#059669"
+  },
+  {
+    "id": "nce-2",
+    "group_id": "nce",
+    "name": "新概念英语第二册",
+    "subtitle": "实践与进步 · 构筑实用语言骨架",
+    "description": "完整收录新概念英语第二册全部课文词汇，巩固常用句型与语法表达。",
+    "level": "新概念2",
+    "total_words": 850,
+    "cover_color": "#10b981"
+  },
+  {
+    "id": "nce-3",
+    "group_id": "nce",
+    "name": "新概念英语第三册",
+    "subtitle": "培养技能 · 进阶地道书面表达",
+    "description": "完整收录新概念英语第三册全部课文词汇，打通高级阅读与写作能力。",
+    "level": "新概念3",
+    "total_words": 1064,
+    "cover_color": "#047857"
+  },
+  {
+    "id": "nce-4",
+    "group_id": "nce",
+    "name": "新概念英语第四册",
+    "subtitle": "流利英语 · 原版精读与思辨表达",
+    "description": "完整收录新概念英语第四册经典散文与学术论述高频词汇。",
+    "level": "新概念4",
+    "total_words": 795,
+    "cover_color": "#065f46"
+  },
+  {
+    "id": "oxford-5000",
+    "group_id": "general",
+    "name": "牛津 5000 核心词库",
+    "subtitle": "Oxford 5000 (CEFR A1–C1)",
+    "description": "牛津词典权威分级核心 5000 词，覆盖日常与学术英语绝大多数高频表达。",
+    "level": "牛津5000",
+    "total_words": 5458,
+    "cover_color": "#1d4ed8"
+  },
+  {
+    "id": "coca-20000",
+    "group_id": "general",
+    "name": "COCA 20000 权威词频全集",
+    "subtitle": "美国当代英语语料库前 20,000 词",
+    "description": "按真实语料使用频率排序的 2 万词大库，原版书阅读与母语级词汇进阶利器。",
+    "level": "COCA 2万",
+    "total_words": 17633,
+    "cover_color": "#1e293b"
+  },
+  {
+    "id": "bec-business",
+    "group_id": "business",
+    "name": "BEC 商务英语 + 托业 TOEIC 全库",
+    "subtitle": "职场沟通、财会管理与商务谈判",
+    "description": "合并 BEC 中高级与托业 TOEIC 完整词汇，适配外企邮件、会议与商务考试。",
+    "level": "商务",
+    "total_words": 3597,
+    "cover_color": "#0369a1"
+  },
+  {
+    "id": "it-programmer",
+    "group_id": "business",
+    "name": "程序员与计算机专业英语",
+    "subtitle": "研发、架构与英文技术文档高频词",
+    "description": "精选软件工程、算法、系统与开源文档高频专业术语，轻松读懂一手英文资料。",
+    "level": "IT/研发",
+    "total_words": 1665,
+    "cover_color": "#334155"
+  }
+]
