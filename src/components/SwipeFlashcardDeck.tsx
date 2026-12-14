@@ -19,6 +19,7 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  ScrollText,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -232,6 +233,9 @@ export function SwipeFlashcardDeck({
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [memoryPanelOpen, setMemoryPanelOpen] = useState(false);
+  const [memoryInitialTab, setMemoryInitialTab] = useState<"basic_memory" | "etymology">(
+    "basic_memory"
+  );
   const [handwritingOpen, setHandwritingOpen] = useState(false);
   const [personalVocabs, setPersonalVocabs] = useState<any[]>([]);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -1071,11 +1075,12 @@ export function SwipeFlashcardDeck({
           className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
           style={{ borderColor: isDark ? "rgba(255,255,255,0.09)" : "rgba(15,23,42,0.07)" }}
         >
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                setMemoryInitialTab("basic_memory");
                 setMemoryPanelOpen(true);
               }}
               className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
@@ -1085,6 +1090,21 @@ export function SwipeFlashcardDeck({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" /> 全能速记卡
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMemoryInitialTab("etymology");
+                setMemoryPanelOpen(true);
+              }}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
+                isDark
+                  ? "bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
+                  : "glass-pill text-[#92400e]"
+              }`}
+            >
+              <ScrollText className="h-3.5 w-3.5" /> 看词源
             </button>
             <button
               type="button"
@@ -1619,6 +1639,7 @@ export function SwipeFlashcardDeck({
       <WordAiMemoryPanel
         open={memoryPanelOpen && Boolean(quickCardWord)}
         word={quickCardWord}
+        initialTab={memoryInitialTab}
         onClose={() => setMemoryPanelOpen(false)}
         personalVocabs={personalVocabs}
         onSaveToPersonal={async (vocabId, w) => {
@@ -1798,16 +1819,28 @@ export function SwipeFlashcardDeck({
 
         {/* Quick actions for active card */}
         {activeCard && (
-          <div className="grid grid-cols-2 gap-1.5 border-t border-black/[0.06] pt-2.5">
+          <div className="grid grid-cols-3 gap-1.5 border-t border-black/[0.06] pt-2.5">
             <button
               type="button"
               onClick={() => {
                 setMenuOpen(false);
+                setMemoryInitialTab("basic_memory");
                 setMemoryPanelOpen(true);
               }}
               className="glass-pill-blue inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-medium text-[#005bb8]"
             >
-              <Sparkles className="h-3.5 w-3.5" /> 全能速记卡
+              <Sparkles className="h-3.5 w-3.5" /> 速记卡
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setMemoryInitialTab("etymology");
+                setMemoryPanelOpen(true);
+              }}
+              className="glass-pill inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-medium text-[#92400e]"
+            >
+              <ScrollText className="h-3.5 w-3.5" /> 看词源
             </button>
             <button
               type="button"
@@ -1817,7 +1850,7 @@ export function SwipeFlashcardDeck({
               }}
               className="glass-pill inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-medium text-[#3f3f46]"
             >
-              <PenTool className="h-3.5 w-3.5" /> 手写抄写
+              <PenTool className="h-3.5 w-3.5" /> 抄写
             </button>
           </div>
         )}

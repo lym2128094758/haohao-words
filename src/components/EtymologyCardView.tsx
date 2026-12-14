@@ -1,21 +1,24 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bookmark,
-  BookOpen,
   Check,
   Compass,
   Layers,
   Loader2,
+  MessageCircleQuestion,
   Moon,
   RefreshCw,
+  Send,
   Sparkles,
   Sun,
   Volume2,
+  X,
 } from "lucide-react";
 import { etymologyApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
+import { RichMarkdown } from "./RichMarkdown";
 import { useToast } from "./ToastProvider";
 
 export interface EtymologyCardData {
@@ -40,6 +43,7 @@ export interface EtymologyCardData {
 export interface EtymologyCardViewProps {
   entry: EtymologyCardData;
   dateBadge?: string;
+  quotaNotice?: string;
   inBookmarks?: boolean;
   inNewWords?: boolean;
   wordId?: number | null;
@@ -53,13 +57,20 @@ export interface EtymologyCardViewProps {
   compact?: boolean;
 }
 
+const QA_PRESETS = [
+  { id: "confusables", label: "易混词词源辨析" },
+  { id: "root_family", label: "同根考纲词串记" },
+  { id: "spelling", label: "拼写与读音冷知识" },
+  { id: "examples", label: "从本义造 3 个例句" },
+];
+
 function getTagStyle(tag: string, dark: boolean): string {
   if (/阿拉伯|梵语|波斯/.test(tag)) {
     return dark
       ? "bg-[#1a4338] text-[#86e6c5] border-[#296354]"
       : "bg-emerald-500/12 text-emerald-800 border-emerald-500/25";
   }
-  if (/漂移|误读|酷刑|战争/.test(tag)) {
+  if (/漂移|误读|酷刑|战争|反差/.test(tag)) {
     return dark
       ? "bg-[#5a261c] text-[#f7b19f] border-[#7b3729]"
       : "bg-orange-500/12 text-orange-800 border-orange-500/25";
@@ -74,7 +85,7 @@ function getTagStyle(tag: string, dark: boolean): string {
       ? "bg-[#3d2545] text-[#deb5f0] border-[#573663]"
       : "bg-purple-500/12 text-purple-800 border-purple-500/25";
   }
-  if (/人名|历史|文学/.test(tag)) {
+  if (/人名|历史|文学|词根/.test(tag)) {
     return dark
       ? "bg-[#40371c] text-[#e8cf87] border-[#5d5029]"
       : "bg-amber-500/15 text-amber-900 border-amber-500/25";
@@ -87,6 +98,7 @@ function getTagStyle(tag: string, dark: boolean): string {
 export function EtymologyCardView({
   entry,
   dateBadge,
+  quotaNotice,
   inBookmarks = false,
   inNewWords = false,
   wordId = null,
@@ -103,7 +115,74 @@ export function EtymologyCardView({
   const [savingBm, setSavingBm] = useState(false);
   const [syncingFsrs, setSyncingFsrs] = useState(false);
 
+  // Interactive Root-Family Drawer (0 API calls — searches 125,762-word local dictionary!)
+  const [selectedMorpheme, setSelectedMorpheme] = useState<string | null>(null);
+  const [rootFamilyLoading, setRootFamilyLoading] = useState(false);
+  const [rootFamilyData, setRootFamilyData] = useState<{
+    queryPart: string;
+    rule: { part: string; gloss: string; origin: string; kind: string } | null;
+    words: { word: string; phonetic: string; meaning: string; book: string }[];
+  } | null>(null);
+
+  // Interactive Follow-up Curator Q&A
+  const [qaInput, setQaInput] = useState("");
+  const [qaLoading, setQaLoading] = useState(false);
+  const [qaActiveLabel, setQaActiveLabel] = useState<string>("");
+  const [qaAnswer, setQaAnswer] = useState<string>("");
+  const [qaMeta, setQaMeta] = useState<{ cached?: boolean; source_type?: string } | null>(null);
+
+  // Reset sub-panels whenever the word changes
+  useEffect(() => {
+    setSelectedMorpheme(null);
+    setRootFamilyData(null);
+    setQaInput("");
+    setQaActiveLabel("");
+    setQaAnswer("");
+    setQaMeta(null);
+  }, [entry.word]);
+
   const dark = theme === "editorial";
+
+  const handleInspectMorpheme = async (part: string) => {
+    if (selectedMorpheme === part) {
+      setSelectedMorpheme(null);
+      setRootFamilyData(null);
+      return;
+    }
+    setSelectedMorpheme(part);
+    setRootFamilyLoading(true);
+    try {
+      const res = await etymologyApi.getRootFamily(part, entry.word, 12);
+      setRootFamilyData(res.data);
+    } catch {
+      setRootFamilyData({ queryPart: part, rule: null, words: [] });
+    } finally {
+      setRootFamilyLoading(false);
+    }
+  };
+
+  const handleAskCurator = async (opts: { preset?: string; label: string; question?: string }) => {
+    setQaLoading(true);
+    setQaActiveLabel(opts.label);
+    try {
+      const res = await etymologyApi.askCurator({
+        word: entry.word,
+        preset: opts.preset,
+        question: opts.question,
+        meaning: entry.meaning,
+        hook: entry.hook,
+      });
+      setQaAnswer(res.data.answer);
+      setQaMeta({ cached: res.data.cached, source_type: res.data.source_type });
+      if (res.data.quota_notice) {
+        toast.info(res.data.quota_notice);
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "追问馆长失败，请稍后重试");
+    } finally {
+      setQaLoading(false);
+    }
+  };
 
   const handleToggleBookmark = async () => {
     setSavingBm(true);
@@ -160,6 +239,8 @@ export function EtymologyCardView({
       ? "馆藏精编词源"
       : String(entry.source_type).startsWith("llm:")
       ? `AI 词源考证 (${String(entry.source_type).replace(/^llm:/, "")})`
+      : entry.source_type === "local-morpheme"
+      ? "本地词根考证引擎"
       : "词典语源";
 
   return (
@@ -172,15 +253,25 @@ export function EtymologyCardView({
           : "glass-panel text-[#101113]"
       }`}
     >
+      {quotaNotice && (
+        <div
+          className={`mb-4 rounded-2xl border px-3.5 py-2.5 text-xs ${
+            dark
+              ? "border-[#5d5029] bg-[#2a2515] text-[#e8cf87]"
+              : "border-amber-300/70 bg-amber-50/90 text-amber-900"
+          }`}
+        >
+          {quotaNotice}
+        </div>
+      )}
+
       {/* Top Tags & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {dateBadge && (
             <span
               className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                dark
-                  ? "bg-[#d97757] text-[#1a120d]"
-                  : "bg-orange-500 text-white"
+                dark ? "bg-[#d97757] text-[#1a120d]" : "bg-orange-500 text-white"
               }`}
             >
               今日一词 · {dateBadge}
@@ -275,36 +366,122 @@ export function EtymologyCardView({
         {entry.hook}
       </p>
 
-      {/* Morpheme Breakdown Cards */}
+      {/* Interactive Morpheme Breakdown Cards (Click any root to see 125k-word dictionary siblings!) */}
       {entry.morphemes?.length > 0 && (
         <div className="mt-6">
-          <p className={`text-xs font-semibold ${dark ? "text-[#9d9984]" : "text-[#6e6e73]"}`}>
-            词根拆解
-          </p>
-          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {entry.morphemes.map((m, i) => (
-              <div
-                key={`${m.part}_${i}`}
-                className={`rounded-2xl border px-4 py-3.5 text-center ${
-                  dark
-                    ? "border-[#2f3124] bg-[#1f2118]"
-                    : "glass-subcard border-black/[0.06]"
-                }`}
-              >
-                <div
-                  className={`font-editorial text-lg font-bold ${dark ? "text-[#f5f0e1]" : "text-[#101113]"}`}
-                >
-                  {m.part}
-                </div>
-                <p className={`mt-1 text-xs leading-snug ${dark ? "text-[#d4cfc0]" : "text-[#3f3f46]"}`}>
-                  {m.gloss}
-                </p>
-                <p className={`mt-1 text-[11px] ${dark ? "text-[#8e8b77]" : "text-[#8e8e93]"}`}>
-                  {m.origin}
-                </p>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className={`text-xs font-semibold ${dark ? "text-[#9d9984]" : "text-[#6e6e73]"}`}>
+              词根拆解
+            </p>
+            <span className={`text-[11px] ${dark ? "text-[#7f7c68]" : "text-[#8e8e93]"}`}>
+              点击任意词根可展开全库同根词族（免 AI）
+            </span>
           </div>
+          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {entry.morphemes.map((m, i) => {
+              const isSelected = selectedMorpheme === m.part;
+              return (
+                <button
+                  key={`${m.part}_${i}`}
+                  type="button"
+                  onClick={() => handleInspectMorpheme(m.part)}
+                  className={`rounded-2xl border px-4 py-3.5 text-center transition active:scale-[0.99] ${
+                    isSelected
+                      ? dark
+                        ? "border-[#d4a34c] bg-[#2a2c1e] shadow-sm"
+                        : "border-[#007aff] bg-blue-50/80 shadow-sm"
+                      : dark
+                      ? "border-[#2f3124] bg-[#1f2118] hover:border-[#4b4e38] hover:bg-[#26281d]"
+                      : "glass-subcard border-black/[0.06] hover:border-[#007aff]/40 hover:bg-white/85"
+                  }`}
+                >
+                  <div
+                    className={`font-editorial text-lg font-bold ${
+                      dark ? "text-[#f5f0e1]" : "text-[#101113]"
+                    }`}
+                  >
+                    {m.part}
+                  </div>
+                  <p
+                    className={`mt-1 text-xs leading-snug ${
+                      dark ? "text-[#d4cfc0]" : "text-[#3f3f46]"
+                    }`}
+                  >
+                    {m.gloss}
+                  </p>
+                  <p className={`mt-1 text-[11px] ${dark ? "text-[#8e8b77]" : "text-[#8e8e93]"}`}>
+                    {m.origin}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Expanded Local Root-Family Drawer */}
+          {selectedMorpheme && (
+            <div
+              className={`mt-3 rounded-2xl border p-4 ${
+                dark
+                  ? "border-[#3c3e2c] bg-[#14150f]"
+                  : "border-blue-200/70 bg-blue-50/50"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-semibold ${
+                    dark ? "text-[#e5be73]" : "text-[#005bb8]"
+                  }`}
+                >
+                  全库共享「{selectedMorpheme}」的高频词族
+                  {rootFamilyData?.rule ? ` · ${rootFamilyData.rule.origin}` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMorpheme(null);
+                    setRootFamilyData(null);
+                  }}
+                  aria-label="关闭同根词族"
+                  className={`rounded-full p-1 ${
+                    dark
+                      ? "text-[#8e8b77] hover:bg-[#24261c]"
+                      : "text-[#6e6e73] hover:bg-black/[0.06]"
+                  }`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {rootFamilyLoading ? (
+                <div className="mt-2.5 flex items-center gap-1.5 text-xs opacity-75">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> 正在检索 125,762 词库同根词…
+                </div>
+              ) : rootFamilyData?.words?.length ? (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {rootFamilyData.words.map((w) => (
+                    <button
+                      key={w.word}
+                      type="button"
+                      onClick={() => onSelectCognate?.(w.word)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${
+                        dark
+                          ? "border-[#363829] bg-[#1f2118] text-[#f2eee1] hover:border-[#d4a34c]"
+                          : "glass-pill text-[#101113] hover:border-[#007aff]/50"
+                      }`}
+                    >
+                      <strong className="font-editorial">{w.word}</strong>
+                      <span className={dark ? "text-[#a8a491]" : "text-[#6e6e73]"}>
+                        {w.meaning.split(/[；;]/)[0].slice(0, 14)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className={`mt-2 text-xs ${dark ? "text-[#8e8b77]" : "text-[#6e6e73]"}`}>
+                  该语素较独特或来自非拉丁语原形，可点击下方「同根考纲词串记」让馆长为你深度梳理。
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -333,7 +510,7 @@ export function EtymologyCardView({
             中文讲述
           </p>
           <p
-            className={`mt-2 text-[14.5px] leading-[1.85] ${
+            className={`mt-2 whitespace-pre-line text-[14.5px] leading-[1.85] ${
               dark ? "text-[#e9e4d4]" : "text-[#27272a]"
             }`}
           >
@@ -348,7 +525,10 @@ export function EtymologyCardView({
           <p className={`text-xs font-semibold ${dark ? "text-[#9d9984]" : "text-[#6e6e73]"}`}>
             演化过程
           </p>
-          <ol className="relative mt-3 ml-2 space-y-4 border-l pl-5" style={{ borderColor: dark ? "#383a2b" : "rgba(15,23,42,0.12)" }}>
+          <ol
+            className="relative mt-3 ml-2 space-y-4 border-l pl-5"
+            style={{ borderColor: dark ? "#383a2b" : "rgba(15,23,42,0.12)" }}
+          >
             {entry.timeline.map((step, idx) => {
               const isLast = step.is_modern || idx === entry.timeline.length - 1;
               return (
@@ -369,12 +549,18 @@ export function EtymologyCardView({
                       {step.era}
                     </span>
                     <strong
-                      className={`font-editorial text-base font-bold ${dark ? "text-[#f7f3e6]" : "text-[#101113]"}`}
+                      className={`font-editorial text-base font-bold ${
+                        dark ? "text-[#f7f3e6]" : "text-[#101113]"
+                      }`}
                     >
                       {step.form}
                     </strong>
                   </div>
-                  <p className={`mt-0.5 text-xs leading-relaxed ${dark ? "text-[#cbc6b4]" : "text-[#52525b]"}`}>
+                  <p
+                    className={`mt-0.5 text-xs leading-relaxed ${
+                      dark ? "text-[#cbc6b4]" : "text-[#52525b]"
+                    }`}
+                  >
                     {step.sense}
                   </p>
                 </li>
@@ -387,7 +573,11 @@ export function EtymologyCardView({
       {/* Clickable Cognate Web */}
       {entry.cognates?.length > 0 && (
         <div className="mt-6">
-          <p className={`flex items-center gap-1 text-xs font-semibold ${dark ? "text-[#9d9984]" : "text-[#6e6e73]"}`}>
+          <p
+            className={`flex items-center gap-1 text-xs font-semibold ${
+              dark ? "text-[#9d9984]" : "text-[#6e6e73]"
+            }`}
+          >
             <Compass className="h-3.5 w-3.5" /> 同源 / 关联词脉（点击漫游）
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -432,12 +622,139 @@ export function EtymologyCardView({
               >
                 <strong className="font-editorial">{col.phrase}</strong>
                 <span className={dark ? "text-[#a8a491]" : "text-[#6e6e73]"}>{col.meaning}</span>
-                <Volume2 className={`h-3.5 w-3.5 shrink-0 ${dark ? "text-[#e07a5f]" : "text-[#0066d6]"}`} />
+                <Volume2
+                  className={`h-3.5 w-3.5 shrink-0 ${dark ? "text-[#e07a5f]" : "text-[#0066d6]"}`}
+                />
               </button>
             ))}
           </div>
         </div>
       )}
+
+      {/* Built-in Curator Follow-up Q&A — Zero need to switch to external AI apps! */}
+      <div
+        className={`mt-6 rounded-2xl border p-4 ${
+          dark
+            ? "border-[#2e3023] bg-[#14150f]"
+            : "border-black/[0.06] bg-white/55"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p
+            className={`flex items-center gap-1.5 text-xs font-semibold ${
+              dark ? "text-[#e5be73]" : "text-[#101113]"
+            }`}
+          >
+            <MessageCircleQuestion className="h-3.5 w-3.5" /> 追问词源馆长（站内深挖，无需切外部 AI）
+          </p>
+          {qaAnswer && (
+            <button
+              type="button"
+              onClick={() => {
+                setQaAnswer("");
+                setQaActiveLabel("");
+              }}
+              className={`text-[11px] hover:underline ${
+                dark ? "text-[#8e8b77]" : "text-[#8e8e93]"
+              }`}
+            >
+              收起回复
+            </button>
+          )}
+        </div>
+
+        {/* 4 Smart 1-Click Preset Chips (Cached & Shared!) */}
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {QA_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              disabled={qaLoading}
+              onClick={() => handleAskCurator({ preset: p.id, label: p.label })}
+              className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition disabled:opacity-50 ${
+                qaActiveLabel === p.label
+                  ? dark
+                    ? "border-[#d4a34c] bg-[#2e2c1c] text-[#f7f3e6]"
+                    : "border-[#007aff] bg-[#007aff] text-white"
+                  : dark
+                  ? "border-[#343627] bg-[#1f2118] text-[#cfcbb8] hover:border-[#d4a34c]"
+                  : "glass-pill text-[#3f3f46] hover:text-[#101113]"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Custom Question Input */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = qaInput.trim();
+            if (!q || qaLoading) return;
+            handleAskCurator({ question: q, label: q });
+            setQaInput("");
+          }}
+          className="mt-2.5 flex items-center gap-2"
+        >
+          <input
+            value={qaInput}
+            onChange={(e) => setQaInput(e.target.value)}
+            placeholder={`关于「${entry.word}」还有任何疑问？直接问（如：和某个词有什么区别 / 怎么记拼写）…`}
+            className={`h-9 flex-1 rounded-full border px-3.5 text-xs outline-none ${
+              dark
+                ? "border-[#343627] bg-[#1c1e15] text-[#f2eee1] placeholder:text-[#7f7c68] focus:border-[#d4a34c]"
+                : "border-black/[0.08] bg-white/85 text-[#101113] placeholder:text-[#8e8e93] focus:border-[#007aff]"
+            }`}
+          />
+          <button
+            type="submit"
+            disabled={qaLoading || !qaInput.trim()}
+            className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition disabled:opacity-45 ${
+              dark
+                ? "bg-[#d4a34c] text-[#181912] hover:bg-[#e5be73]"
+                : "glass-btn-dark text-white"
+            }`}
+          >
+            {qaLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            追问
+          </button>
+        </form>
+
+        {/* Curator Answer Panel */}
+        {qaLoading && (
+          <div
+            className={`mt-3 flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs ${
+              dark ? "bg-[#1c1e15] text-[#cfcbb8]" : "bg-black/[0.03] text-[#52525b]"
+            }`}
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+            馆长正在查阅词源史料解答「{qaActiveLabel}」…
+          </div>
+        )}
+
+        {!qaLoading && qaAnswer && (
+          <div
+            className={`mt-3 rounded-xl border p-3.5 text-xs leading-relaxed ${
+              dark
+                ? "border-[#343627] bg-[#1b1d14] text-[#e9e4d4]"
+                : "border-black/[0.06] bg-white/90 text-[#1d1d1f]"
+            }`}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className={`font-semibold ${dark ? "text-[#e5be73]" : "text-[#005bb8]"}`}>
+                馆长解答 · {qaActiveLabel}
+              </span>
+              {qaMeta?.cached && (
+                <span className="text-[10px] opacity-65">已缓存秒回</span>
+              )}
+            </div>
+            <div className={dark ? "[&_*]:!text-[#e9e4d4] [&_strong]:!text-[#faf6ea]" : ""}>
+              <RichMarkdown content={qaAnswer} />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Footer Actions: Bookmark & Sync to FSRS */}
       <div
@@ -478,7 +795,11 @@ export function EtymologyCardView({
           </button>
         </div>
 
-        <span className={`inline-flex items-center gap-1 text-[11px] ${dark ? "text-[#8e8b77]" : "text-[#8e8e93]"}`}>
+        <span
+          className={`inline-flex items-center gap-1 text-[11px] ${
+            dark ? "text-[#8e8b77]" : "text-[#8e8e93]"
+          }`}
+        >
           <Sparkles className="h-3 w-3" /> {sourceBadgeLabel}
           {entry.cached && entry.source_type !== "curated" ? " · 已缓存" : ""}
         </span>

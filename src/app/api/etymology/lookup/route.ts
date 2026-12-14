@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser, readDb } from "@/lib/db";
 import { getCuratedEtymology } from "@/lib/etymology-curated";
-import { lookupOrGenerateEtymology } from "@/lib/etymology-museum";
+import { lookupOrGenerateEtymology, resolveTargetEnglishWord } from "@/lib/etymology-museum";
 import { checkAiQuota } from "@/lib/rate-limit";
 import { searchAllWords } from "@/lib/vocab-store";
 
@@ -18,40 +18,44 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const word = String(body?.word || "").trim();
+  const rawWord = String(body?.word || "").trim();
   const wordId =
     body?.word_id !== undefined && body?.word_id !== null && Number.isFinite(Number(body.word_id))
       ? Number(body.word_id)
       : undefined;
   const forceRefresh = Boolean(body?.force_refresh);
 
-  if (!word && !wordId) {
+  if (!rawWord && !wordId) {
     return NextResponse.json(
       { success: false, error: { code: "INVALID_WORD", message: "请提供需要探索词源的单词" } },
       { status: 400 }
     );
   }
 
-  const lower = word.toLowerCase();
+  const resolved = resolveTargetEnglishWord(rawWord, wordId);
+  const lower = resolved.word.toLowerCase();
   const isCuratedHit = Boolean(!forceRefresh && lower && getCuratedEtymology(lower));
   const isCachedHit = Boolean(!forceRefresh && lower && db.aiCache?.[`etym_v1:${lower}`]);
+
+  let allowLlm = true;
+  let quotaNotice = "";
 
   if (!isCuratedHit && !isCachedHit) {
     const quota = checkAiQuota(user, true);
     if (!quota.allowed) {
-      return NextResponse.json(
-        { success: false, error: { code: "RATE_LIMITED", message: quota.message } },
-        { status: 429 }
-      );
+      // Never leave the user empty-handed: gracefully degrade to rich local morphological + dictionary etymology!
+      allowLlm = false;
+      quotaNotice = `${quota.message}（已自动切换本地词根与词典考证引擎，依然为你保留词根拆解与同根词族）`;
     }
   }
 
   const { entry } = await lookupOrGenerateEtymology({
-    word,
+    word: resolved.word,
     wordId,
     phonetic: typeof body?.phonetic === "string" ? body.phonetic : undefined,
     meaning: typeof body?.meaning === "string" ? body.meaning : undefined,
     forceRefresh,
+    allowLlm,
   });
 
   const freshDb = readDb();
@@ -60,6 +64,7 @@ export async function POST(req: NextRequest) {
   const inBookmarks = bookmarks.some((b) => b.word.toLowerCase() === entry.word.toLowerCase());
   const localMatch =
     wordId ||
+    resolved.localItem?.id ||
     searchAllWords(entry.word, 3).find(
       (w) => w.word.toLowerCase() === entry.word.toLowerCase()
     )?.id ||
@@ -73,6 +78,7 @@ export async function POST(req: NextRequest) {
       in_bookmarks: inBookmarks,
       word_id: localMatch,
       in_new_words: inNewWords,
+      quota_notice: quotaNotice || undefined,
     },
   });
 }

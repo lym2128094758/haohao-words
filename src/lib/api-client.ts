@@ -531,6 +531,33 @@ export const etymologyApi = {
       `/etymology/bookmarks?word=${encodeURIComponent(word)}`,
       { method: "DELETE" }
     ),
+  getRootFamily: (part: string, exclude = "", limit = 12) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        queryPart: string;
+        rule: { part: string; gloss: string; origin: string; kind: string } | null;
+        words: { word: string; phonetic: string; meaning: string; book: string }[];
+      };
+    }>(
+      `/etymology/root-family?part=${encodeURIComponent(part)}&exclude=${encodeURIComponent(
+        exclude
+      )}&limit=${limit}`
+    ),
+  askCurator: (payload: {
+    word: string;
+    preset?: string;
+    question?: string;
+    meaning?: string;
+    hook?: string;
+  }) =>
+    apiRequest<{
+      success: boolean;
+      data: { answer: string; cached: boolean; source_type: string; quota_notice?: string };
+    }>("/etymology/ask", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export async function streamBatchStory(

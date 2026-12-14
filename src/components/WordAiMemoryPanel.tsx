@@ -161,11 +161,12 @@ export function WordAiMemoryPanel({
   const [compactHeader, setCompactHeader] = useState(false);
   const [handwritingOpen, setHandwritingOpen] = useState(false);
 
-  // Museum Etymology Tab state (lazy-loaded on tab click, cached per word)
+  // Museum Etymology Tab state (lazy-loaded on tab click, supports in-place cognate roaming!)
   const [etymByWord, setEtymByWord] = useState<Record<string, any>>({});
   const [etymLoading, setEtymLoading] = useState(false);
   const [etymError, setEtymError] = useState("");
   const [etymTheme, setEtymTheme] = useState<"editorial" | "glass">("editorial");
+  const [roamEtymWord, setRoamEtymWord] = useState<string | null>(null);
 
   // Interactive Cloze Drill state (per-word reset)
   const [clozeIdx, setClozeIdx] = useState(0);
@@ -219,9 +220,17 @@ export function WordAiMemoryPanel({
   );
 
   useEffect(() => {
+    setRoamEtymWord(null);
+  }, [word?.word, open]);
+
+  useEffect(() => {
     if (!open || !word || activeTab !== "etymology") return;
-    fetchEtymology(word, false);
-  }, [open, word?.word, activeTab, fetchEtymology]);
+    if (roamEtymWord) {
+      fetchEtymology({ word: roamEtymWord }, false);
+    } else {
+      fetchEtymology(word, false);
+    }
+  }, [open, word?.word, roamEtymWord, activeTab, fetchEtymology]);
 
   const wordIdentity = word ? `${word.source || "w"}:${word.id ?? word.word.toLowerCase()}` : "";
   const cacheKey = `${wordIdentity}::basic_memory`;
@@ -1123,57 +1132,96 @@ export function WordAiMemoryPanel({
                   </div>
                 )}
 
-                {/* TAB 2: 词源演化（博物馆级词源卡） */}
-                {activeTab === "etymology" && (
-                  <div>
-                    {etymLoading && !etymByWord[word.word.toLowerCase()] ? (
-                      <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 text-xs text-[#6e6e73]">
-                        <Loader2 className="h-5 w-5 animate-spin text-amber-600" />
-                        <span>正在考证「{word.word}」的历史词源与语义漂移时间轴…</span>
-                      </div>
-                    ) : etymError && !etymByWord[word.word.toLowerCase()] ? (
-                      <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-700">
-                        <p>{etymError}</p>
-                        <button
-                          type="button"
-                          onClick={() => fetchEtymology(word, true)}
-                          className="mt-2.5 rounded-full bg-red-600 px-3.5 py-1 font-medium text-white"
-                        >
-                          重试加载
-                        </button>
-                      </div>
-                    ) : etymByWord[word.word.toLowerCase()] ? (
-                      <EtymologyCardView
-                        entry={etymByWord[word.word.toLowerCase()].entry}
-                        inBookmarks={Boolean(etymByWord[word.word.toLowerCase()].in_bookmarks)}
-                        inNewWords={Boolean(etymByWord[word.word.toLowerCase()].in_new_words)}
-                        wordId={etymByWord[word.word.toLowerCase()].word_id ?? null}
-                        theme={etymTheme}
-                        onThemeChange={setEtymTheme}
-                        compact
-                        refreshing={etymLoading}
-                        onRefreshAi={() => fetchEtymology(word, true)}
-                        onSelectCognate={(cogWord) => {
-                          if (typeof window !== "undefined") {
-                            window.location.href = `/etymology?word=${encodeURIComponent(cogWord)}`;
+                {/* TAB 2: 词源演化（博物馆级词源卡 + 站内同源漫游 + 追问馆长） */}
+                {activeTab === "etymology" && (() => {
+                  const targetEtymName = roamEtymWord || word.word;
+                  const targetEtymKey = targetEtymName.toLowerCase();
+                  const etymPayload = etymByWord[targetEtymKey];
+                  return (
+                    <div className="space-y-3">
+                      {roamEtymWord && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-500/10 px-3.5 py-2 text-xs text-amber-900">
+                          <span>
+                            正在同源漫游：<strong className="font-editorial">{roamEtymWord}</strong>
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setRoamEtymWord(null)}
+                              className="rounded-full bg-white/90 px-3 py-0.5 font-semibold text-[#101113] shadow-xs hover:bg-white"
+                            >
+                              ← 返回「{word.word}」
+                            </button>
+                            <Link
+                              href={`/etymology?word=${encodeURIComponent(roamEtymWord)}`}
+                              className="text-[#0066d6] hover:underline"
+                            >
+                              全屏打开 →
+                            </Link>
+                          </div>
+                        </div>
+                      )}
+
+                      {etymLoading && !etymPayload ? (
+                        <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 text-xs text-[#6e6e73]">
+                          <Loader2 className="h-5 w-5 animate-spin text-amber-600" />
+                          <span>正在考证「{targetEtymName}」的历史词源与语义漂移时间轴…</span>
+                        </div>
+                      ) : etymError && !etymPayload ? (
+                        <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-700">
+                          <p>{etymError}</p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              fetchEtymology(roamEtymWord ? { word: roamEtymWord } : word, true)
+                            }
+                            className="mt-2.5 rounded-full bg-red-600 px-3.5 py-1 font-medium text-white"
+                          >
+                            重试加载
+                          </button>
+                        </div>
+                      ) : etymPayload ? (
+                        <EtymologyCardView
+                          entry={etymPayload.entry}
+                          quotaNotice={etymPayload.quota_notice}
+                          inBookmarks={Boolean(etymPayload.in_bookmarks)}
+                          inNewWords={Boolean(etymPayload.in_new_words)}
+                          wordId={etymPayload.word_id ?? null}
+                          theme={etymTheme}
+                          onThemeChange={setEtymTheme}
+                          compact
+                          refreshing={etymLoading}
+                          onRefreshAi={() =>
+                            fetchEtymology(roamEtymWord ? { word: roamEtymWord } : word, true)
                           }
-                        }}
-                        onBookmarkChanged={(flag) => {
-                          const k = word.word.toLowerCase();
-                          setEtymByWord((prev) =>
-                            prev[k] ? { ...prev, [k]: { ...prev[k], in_bookmarks: flag } } : prev
-                          );
-                        }}
-                        onNewWordChanged={(flag) => {
-                          const k = word.word.toLowerCase();
-                          setEtymByWord((prev) =>
-                            prev[k] ? { ...prev, [k]: { ...prev[k], in_new_words: flag } } : prev
-                          );
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                )}
+                          onSelectCognate={(cogWord) => {
+                            const clean = cogWord.trim();
+                            if (!clean) return;
+                            if (clean.toLowerCase() === word.word.toLowerCase()) {
+                              setRoamEtymWord(null);
+                            } else {
+                              setRoamEtymWord(clean);
+                            }
+                          }}
+                          onBookmarkChanged={(flag) => {
+                            setEtymByWord((prev) =>
+                              prev[targetEtymKey]
+                                ? { ...prev, [targetEtymKey]: { ...prev[targetEtymKey], in_bookmarks: flag } }
+                                : prev
+                            );
+                          }}
+                          onNewWordChanged={(flag) => {
+                            setEtymByWord((prev) =>
+                              prev[targetEtymKey]
+                                ? { ...prev, [targetEtymKey]: { ...prev[targetEtymKey], in_new_words: flag } }
+                                : prev
+                            );
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })()}
 
                 {/* TAB 3: 互动情景剧场（宫廷风云/职场剧/科幻星舰等 7 流派） */}
                 {activeTab === "theater" && (

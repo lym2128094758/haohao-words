@@ -13,6 +13,7 @@ import {
   Globe2,
   Loader2,
   PenTool,
+  ScrollText,
   Search,
   Sparkles,
   Volume2,
@@ -51,9 +52,9 @@ function SearchInner() {
 
   // Full Quick-Card / AI Memory Panel state
   const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
-  const [panelTab, setPanelTab] = useState<"basic_memory" | "context" | "dictionary" | undefined>(
-    undefined
-  );
+  const [panelTab, setPanelTab] = useState<
+    "basic_memory" | "etymology" | "context" | "dictionary" | undefined
+  >(undefined);
 
   // Direct Handwriting Modal state
   const [handwritingWord, setHandwritingWord] = useState<QuickCardWord | null>(null);
@@ -260,7 +261,7 @@ function SearchInner() {
 
   const openPanel = (
     w: QuickCardWord,
-    tab: "basic_memory" | "context" | "dictionary" = "basic_memory"
+    tab: "basic_memory" | "etymology" | "context" | "dictionary" = "basic_memory"
   ) => {
     setPanelTab(tab);
     setPanelWord(w);
@@ -392,6 +393,13 @@ function SearchInner() {
               className="glass-pill-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium text-[#1759a8]"
             >
               <Sparkles className="h-3 w-3" /> 速记卡
+            </button>
+            <button
+              type="button"
+              onClick={() => openPanel(w, "etymology")}
+              className="glass-pill inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#92400e] hover:text-[#78350f]"
+            >
+              <ScrollText className="h-3 w-3 text-[#b45309]" /> 查词源
             </button>
             <button
               type="button"
@@ -641,6 +649,22 @@ function SearchInner() {
                     className="glass-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-xs font-medium text-white"
                   >
                     <Sparkles className="h-3 w-3" /> 打开全能速记卡
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPanel(
+                        {
+                          ...dictEntry,
+                          source: "dictionary",
+                          vocabulary_name: "在线权威词典 · 专业词补全",
+                        },
+                        "etymology"
+                      )
+                    }
+                    className="glass-pill inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium text-[#92400e]"
+                  >
+                    <ScrollText className="h-3 w-3 text-[#b45309]" /> 查词源
                   </button>
                   <button
                     type="button"

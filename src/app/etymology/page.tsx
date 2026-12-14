@@ -125,6 +125,7 @@ function EtymologyMuseumInner() {
     in_bookmarks: boolean;
     word_id: number | null;
     in_new_words: boolean;
+    quota_notice?: string;
   }>({ in_bookmarks: false, word_id: null, in_new_words: false });
   const [lookingUp, setLookingUp] = useState(false);
 
@@ -152,6 +153,7 @@ function EtymologyMuseumInner() {
           in_bookmarks: Boolean(d.in_bookmarks),
           word_id: d.word_id ?? null,
           in_new_words: Boolean(d.in_new_words),
+          quota_notice: d.quota_notice,
         });
         setSearchInput(d.entry.word);
         router.replace(`/etymology?word=${encodeURIComponent(d.entry.word)}`, { scroll: false });
@@ -336,7 +338,7 @@ function EtymologyMuseumInner() {
             <input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="输入任意英文单词考证身世（如 alcohol / bankrupt / travel / avatar / nostalgia）…"
+              placeholder="输入任意英文单词、专业术语、缩写或中文义即可溯源（如 alcohol / bankrupt / travel / 算法）…"
               className="glass-input h-11 w-full rounded-full pl-10 pr-4 text-sm outline-none"
             />
           </div>
@@ -434,6 +436,7 @@ function EtymologyMuseumInner() {
           <EtymologyCardView
             entry={activeEntry}
             dateBadge={activeDateBadge}
+            quotaNotice={activeMeta.quota_notice}
             inBookmarks={activeMeta.in_bookmarks}
             inNewWords={activeMeta.in_new_words}
             wordId={activeMeta.word_id}
