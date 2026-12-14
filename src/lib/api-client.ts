@@ -487,10 +487,18 @@ export const dramaTheaterApi = {
 };
 
 export const etymologyApi = {
-  getMuseum: () =>
-    apiRequest<{ success: boolean; data: any }>("/etymology/museum", {
-      cache: "no-store",
-    }),
+  getMuseum: (params?: { book?: string; seed?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.book) sp.set("book", params.book);
+    if (params?.seed) sp.set("seed", String(params.seed));
+    const q = sp.toString();
+    return apiRequest<{ success: boolean; data: any }>(
+      `/etymology/museum${q ? `?${q}` : ""}`,
+      {
+        cache: "no-store",
+      }
+    );
+  },
   lookup: (payload: {
     word?: string;
     word_id?: number;
