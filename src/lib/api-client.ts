@@ -486,6 +486,45 @@ export const dramaTheaterApi = {
     ),
 };
 
+export const etymologyApi = {
+  getMuseum: () =>
+    apiRequest<{ success: boolean; data: any }>("/etymology/museum", {
+      cache: "no-store",
+    }),
+  lookup: (payload: {
+    word?: string;
+    word_id?: number;
+    phonetic?: string;
+    meaning?: string;
+    force_refresh?: boolean;
+  }) =>
+    apiRequest<{ success: boolean; data: any }>("/etymology/lookup", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getBookmarks: () =>
+    apiRequest<{ success: boolean; data: any[] }>("/etymology/bookmarks", {
+      cache: "no-store",
+    }),
+  addBookmark: (payload: {
+    word: string;
+    phonetic?: string;
+    meaning?: string;
+    hook?: string;
+    word_id?: number | null;
+    sync_new_word?: boolean;
+  }) =>
+    apiRequest<{ success: boolean; data: any }>("/etymology/bookmarks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  removeBookmark: (word: string) =>
+    apiRequest<{ success: boolean; data: any }>(
+      `/etymology/bookmarks?word=${encodeURIComponent(word)}`,
+      { method: "DELETE" }
+    ),
+};
+
 export async function streamBatchStory(
   payload: {
     words: { word: string; phonetic?: string; meaning?: string; word_id?: number | null }[];

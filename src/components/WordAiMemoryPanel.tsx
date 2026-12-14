@@ -23,13 +23,14 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { streamUniversalAiMemory, vocabApi } from "@/lib/api-client";
+import { etymologyApi, streamUniversalAiMemory, vocabApi } from "@/lib/api-client";
 import { formatWordMeaning } from "@/lib/format";
 import { speakWord } from "@/lib/speech";
 import { RichMarkdown } from "./RichMarkdown";
 import { GlassCollectionPicker } from "./GlassSelect";
 import { HandwritingModal } from "./HandwritingModal";
 import { InteractiveDramaCard } from "./InteractiveDramaCard";
+import { EtymologyCardView } from "./EtymologyCardView";
 
 export interface QuickCardWord {
   id?: number | string;
@@ -49,7 +50,7 @@ export interface QuickCardWord {
   coca_rank?: number | null;
 }
 
-export type PanelTab = "basic_memory" | "context" | "theater" | "dictionary";
+export type PanelTab = "basic_memory" | "etymology" | "context" | "theater" | "dictionary";
 
 const STATUS_LABELS: Record<string, { text: string; cls: string }> = {
   unlearned: { text: "未学习", cls: "bg-[#f4f4f5] text-[#52525b]" },
@@ -160,6 +161,12 @@ export function WordAiMemoryPanel({
   const [compactHeader, setCompactHeader] = useState(false);
   const [handwritingOpen, setHandwritingOpen] = useState(false);
 
+  // Museum Etymology Tab state (lazy-loaded on tab click, cached per word)
+  const [etymByWord, setEtymByWord] = useState<Record<string, any>>({});
+  const [etymLoading, setEtymLoading] = useState(false);
+  const [etymError, setEtymError] = useState("");
+  const [etymTheme, setEtymTheme] = useState<"editorial" | "glass">("editorial");
+
   // Interactive Cloze Drill state (per-word reset)
   const [clozeIdx, setClozeIdx] = useState(0);
   const [clozeInput, setClozeInput] = useState("");
@@ -176,11 +183,45 @@ export function WordAiMemoryPanel({
       setActiveTab(initialTab);
     } else if (typeof window !== "undefined") {
       const savedTab = localStorage.getItem(TAB_STORAGE_KEY) as PanelTab | null;
-      if (savedTab && ["basic_memory", "context", "theater", "dictionary"].includes(savedTab)) {
+      if (
+        savedTab &&
+        ["basic_memory", "etymology", "context", "theater", "dictionary"].includes(savedTab)
+      ) {
         setActiveTab(savedTab);
       }
     }
   }, [open, initialTab]);
+
+  // Lazy-load Museum Etymology when "词源演化" tab is active
+  const fetchEtymology = useCallback(
+    async (targetWord: QuickCardWord, forceRefresh = false) => {
+      const key = targetWord.word.trim().toLowerCase();
+      if (!key) return;
+      if (!forceRefresh && etymByWord[key]) return;
+      setEtymLoading(true);
+      setEtymError("");
+      try {
+        const res = await etymologyApi.lookup({
+          word: targetWord.word,
+          word_id: targetWord.source === "public" && typeof targetWord.id === "number" ? targetWord.id : undefined,
+          phonetic: targetWord.phonetic,
+          meaning: targetWord.meaning,
+          force_refresh: forceRefresh,
+        });
+        setEtymByWord((prev) => ({ ...prev, [key]: res.data }));
+      } catch (e: any) {
+        setEtymError(e?.message || "词源演化加载失败");
+      } finally {
+        setEtymLoading(false);
+      }
+    },
+    [etymByWord]
+  );
+
+  useEffect(() => {
+    if (!open || !word || activeTab !== "etymology") return;
+    fetchEtymology(word, false);
+  }, [open, word?.word, activeTab, fetchEtymology]);
 
   const wordIdentity = word ? `${word.source || "w"}:${word.id ?? word.word.toLowerCase()}` : "";
   const cacheKey = `${wordIdentity}::basic_memory`;
@@ -659,10 +700,15 @@ export function WordAiMemoryPanel({
           <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-2.5">
             <section className="glass-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
               {/* Tab Header */}
-              <header className="flex shrink-0 items-center justify-between gap-2 border-b border-black/[0.05] px-5 pt-1">
-                <div role="tablist" aria-label="速记方式" className="flex items-center gap-5">
+              <header className="flex shrink-0 items-center justify-between gap-2 border-b border-black/[0.05] px-4 pt-1 sm:px-5">
+                <div
+                  role="tablist"
+                  aria-label="速记方式"
+                  className="no-scrollbar flex items-center gap-4 overflow-x-auto"
+                >
                   {[
                     { id: "basic_memory" as const, label: "词根词缀" },
+                    { id: "etymology" as const, label: "词源演化" },
                     { id: "context" as const, label: "语境实战" },
                     { id: "theater" as const, label: "情景剧场" },
                     { id: "dictionary" as const, label: "词典例句" },
@@ -675,7 +721,7 @@ export function WordAiMemoryPanel({
                         role="tab"
                         aria-selected={active}
                         onClick={() => handleTabClick(tab.id)}
-                        className={`relative flex min-h-11 items-center gap-1.5 text-[14.5px] tracking-tight outline-none transition-all ${
+                        className={`relative flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[14px] tracking-tight outline-none transition-all ${
                           active
                             ? "font-bold text-[#111318]"
                             : "font-medium text-[#8e8e93] hover:text-[#52525b]"
@@ -1074,6 +1120,58 @@ export function WordAiMemoryPanel({
                         )}
                       </>
                     )}
+                  </div>
+                )}
+
+                {/* TAB 2: 词源演化（博物馆级词源卡） */}
+                {activeTab === "etymology" && (
+                  <div>
+                    {etymLoading && !etymByWord[word.word.toLowerCase()] ? (
+                      <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 text-xs text-[#6e6e73]">
+                        <Loader2 className="h-5 w-5 animate-spin text-amber-600" />
+                        <span>正在考证「{word.word}」的历史词源与语义漂移时间轴…</span>
+                      </div>
+                    ) : etymError && !etymByWord[word.word.toLowerCase()] ? (
+                      <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-700">
+                        <p>{etymError}</p>
+                        <button
+                          type="button"
+                          onClick={() => fetchEtymology(word, true)}
+                          className="mt-2.5 rounded-full bg-red-600 px-3.5 py-1 font-medium text-white"
+                        >
+                          重试加载
+                        </button>
+                      </div>
+                    ) : etymByWord[word.word.toLowerCase()] ? (
+                      <EtymologyCardView
+                        entry={etymByWord[word.word.toLowerCase()].entry}
+                        inBookmarks={Boolean(etymByWord[word.word.toLowerCase()].in_bookmarks)}
+                        inNewWords={Boolean(etymByWord[word.word.toLowerCase()].in_new_words)}
+                        wordId={etymByWord[word.word.toLowerCase()].word_id ?? null}
+                        theme={etymTheme}
+                        onThemeChange={setEtymTheme}
+                        compact
+                        refreshing={etymLoading}
+                        onRefreshAi={() => fetchEtymology(word, true)}
+                        onSelectCognate={(cogWord) => {
+                          if (typeof window !== "undefined") {
+                            window.location.href = `/etymology?word=${encodeURIComponent(cogWord)}`;
+                          }
+                        }}
+                        onBookmarkChanged={(flag) => {
+                          const k = word.word.toLowerCase();
+                          setEtymByWord((prev) =>
+                            prev[k] ? { ...prev, [k]: { ...prev[k], in_bookmarks: flag } } : prev
+                          );
+                        }}
+                        onNewWordChanged={(flag) => {
+                          const k = word.word.toLowerCase();
+                          setEtymByWord((prev) =>
+                            prev[k] ? { ...prev, [k]: { ...prev[k], in_new_words: flag } } : prev
+                          );
+                        }}
+                      />
+                    ) : null}
                   </div>
                 )}
 

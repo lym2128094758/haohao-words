@@ -151,6 +151,15 @@ export interface AiBatchStoryRecord {
   created_at: string;
 }
 
+export interface EtymologyBookmarkRecord {
+  word: string;
+  phonetic?: string;
+  meaning: string;
+  hook: string;
+  word_id?: number | null;
+  added_at: string;
+}
+
 export interface PracticeSession {
   id: string;
   user_id: number;
@@ -212,6 +221,7 @@ export interface DbSchema {
   };
   aiCache?: Record<string, { content: string; generated_at: string; source_type: string }>;
   aiStories?: AiBatchStoryRecord[];
+  etymologyBookmarks?: Record<string, EtymologyBookmarkRecord[]>;
   fsrsCardStates?: Record<string, FsrsCardStateRecord>;
   fsrsReviewLogs?: FsrsReviewLogRecord[];
   fsrsSettings?: Record<string, FsrsUserSettings>;

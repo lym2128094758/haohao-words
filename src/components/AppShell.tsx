@@ -12,6 +12,7 @@ import {
   Layers,
   LogOut,
   PenTool,
+  ScrollText,
   Search,
   Settings,
   SlidersHorizontal,
@@ -194,6 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/", label: "词库", icon: BookOpen, match: (p: string) => p === "/" || p.startsWith("/vocabulary") },
+    { href: "/etymology", label: "词源", icon: ScrollText, match: (p: string) => p.startsWith("/etymology") },
     { href: "/flashcards", label: "闪卡", icon: Layers, match: (p: string) => p.startsWith("/flashcards") },
     { href: "/ai-memory", label: "剧场", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
     { href: "/search", label: "查词", icon: Search, match: (p: string) => p.startsWith("/search") },
@@ -219,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link href="/" className="shrink-0">
                 <BrandLogo />
               </Link>
-              <nav className="hidden items-center gap-0.5 rounded-full bg-black/[0.04] p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] md:flex">
+              <nav className="hidden items-center gap-0.5 rounded-full bg-black/[0.04] p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] lg:flex">
                 {navItems.map((item) => {
                   const active = item.match(pathname);
                   const Icon = item.icon;
@@ -227,7 +229,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-all lg:px-3.5 ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all xl:px-3 xl:text-[13px] ${
                         active
                           ? "bg-white/95 text-[#101113] shadow-[0_2px_10px_rgba(15,23,42,0.09),inset_0_1px_0_rgba(255,255,255,1)]"
                           : "text-[#52525b] hover:bg-white/55 hover:text-[#101113]"
@@ -280,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </div>
-          <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-white/60 px-4 py-1.5 md:hidden">
+          <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-white/60 px-4 py-1.5 lg:hidden">
             {navItems.map((item) => {
               const active = item.match(pathname);
               const Icon = item.icon;
