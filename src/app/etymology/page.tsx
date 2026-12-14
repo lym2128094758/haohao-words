@@ -13,10 +13,12 @@ import {
   Shuffle,
   Sparkles,
   Trash2,
+  Type,
   Volume2,
 } from "lucide-react";
 import { etymologyApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
+import { useApp } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import { EtymologyCardData, EtymologyCardView } from "@/components/EtymologyCardView";
 
@@ -49,6 +51,7 @@ function EtymologyMuseumInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
+  const { openSettingsModal } = useApp();
 
   const initialWordParam = (searchParams.get("word") || "").trim();
   const initialTabParam = searchParams.get("tab");
@@ -195,6 +198,14 @@ function EtymologyMuseumInner() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openSettingsModal}
+              className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[#101113]"
+              title="切换中英文字体与发音设置"
+            >
+              <Type className="h-3.5 w-3.5 text-[#0066d6]" /> 字体设置
+            </button>
             <button
               type="button"
               onClick={handleRandomCurated}
@@ -377,10 +388,7 @@ function EtymologyMuseumInner() {
                           : "glass-pill text-[#101113] hover:border-[#007aff]/40"
                       }`}
                     >
-                      <strong
-                        className="text-[13.5px]"
-                        style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-                      >
+                      <strong className="font-editorial text-[13.5px]">
                         {item.word}
                       </strong>
                       <span className={dark ? "text-[#b8b3a0]" : "text-[#52525b]"}>
@@ -426,8 +434,7 @@ function EtymologyMuseumInner() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2.5">
                       <strong
-                        className={`text-2xl font-bold ${dark ? "text-[#f7f3e6]" : "text-[#101113]"}`}
-                        style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                        className={`font-editorial text-2xl font-bold ${dark ? "text-[#f7f3e6]" : "text-[#101113]"}`}
                       >
                         {bm.word}
                       </strong>

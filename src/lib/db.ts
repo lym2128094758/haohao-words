@@ -213,6 +213,8 @@ export interface DbSchema {
     autoPlayOnClick?: boolean;
     autoPlayInPractice?: boolean;
     defaultCount?: number;
+    enFont?: string;
+    zhFont?: string;
   }>;
   aiConfig?: {
     baseUrl: string;

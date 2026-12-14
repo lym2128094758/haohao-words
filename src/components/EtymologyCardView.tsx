@@ -241,10 +241,9 @@ export function EtymologyCardView({
       {/* Editorial Display Word + Audio + Meaning */}
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <h2
-          className={`text-4xl font-bold tracking-tight sm:text-5xl ${
+          className={`font-editorial text-4xl font-bold tracking-tight sm:text-5xl ${
             dark ? "text-[#f7f3e6]" : "text-[#101113]"
           }`}
-          style={{ fontFamily: 'Georgia, "Times New Roman", "Songti SC", serif' }}
         >
           {entry.word}
         </h2>
@@ -293,8 +292,7 @@ export function EtymologyCardView({
                 }`}
               >
                 <div
-                  className={`text-lg font-bold ${dark ? "text-[#f5f0e1]" : "text-[#101113]"}`}
-                  style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                  className={`font-editorial text-lg font-bold ${dark ? "text-[#f5f0e1]" : "text-[#101113]"}`}
                 >
                   {m.part}
                 </div>
@@ -317,12 +315,11 @@ export function EtymologyCardView({
             英文词源
           </p>
           <blockquote
-            className={`mt-2 rounded-2xl border px-4 py-3.5 text-sm leading-relaxed ${
+            className={`font-editorial mt-2 rounded-2xl border px-4 py-3.5 text-sm leading-relaxed ${
               dark
                 ? "border-[#2c2e22] bg-[#14150f] text-[#d9d4c3]"
                 : "glass-subcard text-[#3f3f46]"
             }`}
-            style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
           >
             {entry.english_etymology}
           </blockquote>
@@ -372,8 +369,7 @@ export function EtymologyCardView({
                       {step.era}
                     </span>
                     <strong
-                      className={`text-base font-bold ${dark ? "text-[#f7f3e6]" : "text-[#101113]"}`}
-                      style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                      className={`font-editorial text-base font-bold ${dark ? "text-[#f7f3e6]" : "text-[#101113]"}`}
                     >
                       {step.form}
                     </strong>
@@ -406,7 +402,7 @@ export function EtymologyCardView({
                     : "glass-pill text-[#101113] hover:border-[#007aff]/40"
                 }`}
               >
-                <strong style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>{c.word}</strong>
+                <strong className="font-editorial">{c.word}</strong>
                 {c.meaning && (
                   <span className={dark ? "text-[#a8a491]" : "text-[#6e6e73]"}>{c.meaning}</span>
                 )}
@@ -434,7 +430,7 @@ export function EtymologyCardView({
                     : "glass-pill text-[#101113]"
                 }`}
               >
-                <strong style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>{col.phrase}</strong>
+                <strong className="font-editorial">{col.phrase}</strong>
                 <span className={dark ? "text-[#a8a491]" : "text-[#6e6e73]"}>{col.meaning}</span>
                 <Volume2 className={`h-3.5 w-3.5 shrink-0 ${dark ? "text-[#e07a5f]" : "text-[#0066d6]"}`} />
               </button>

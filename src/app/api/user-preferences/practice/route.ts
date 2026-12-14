@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser, readDb, writeDb } from "@/lib/db";
 
+const VALID_EN_FONTS = new Set(["newsreader", "source-serif", "lora", "georgia", "system-sans"]);
+const VALID_ZH_FONTS = new Set(["system-cn", "noto-sans-sc", "noto-serif-sc", "lxgw-wenkai"]);
+
 const DEFAULT_PRACTICE_PREFS = {
   accent: "en-US" as const,
   rate: 0.92,
   autoPlayOnClick: false,
   autoPlayInPractice: true,
   defaultCount: 10,
+  enFont: "newsreader",
+  zhFont: "system-cn",
 };
 
 export async function GET(req: NextRequest) {
@@ -39,6 +44,12 @@ export async function PUT(req: NextRequest) {
       ? { autoPlayInPractice: body.autoPlayInPractice }
       : {}),
     ...(typeof body.defaultCount === "number" ? { defaultCount: body.defaultCount } : {}),
+    ...(typeof body.enFont === "string" && VALID_EN_FONTS.has(body.enFont)
+      ? { enFont: body.enFont }
+      : {}),
+    ...(typeof body.zhFont === "string" && VALID_ZH_FONTS.has(body.zhFont)
+      ? { zhFont: body.zhFont }
+      : {}),
   };
   writeDb(db);
   return NextResponse.json({ success: true, data: db.practicePreferences[key] });

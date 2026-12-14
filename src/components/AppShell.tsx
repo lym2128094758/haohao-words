@@ -17,12 +17,26 @@ import {
   Settings,
   SlidersHorizontal,
   Sparkles,
+  Type,
   Volume2,
   Wrench,
   X,
 } from "lucide-react";
 import { authApi, authStorage, statisticsApi, vocabApi } from "@/lib/api-client";
 import { getSpeechPrefs, setSpeechPrefsLocal, speakWord, SpeechPrefs } from "@/lib/speech";
+import {
+  applyTypographyToDocument,
+  DEFAULT_TYPOGRAPHY_PREFS,
+  EN_FONT_OPTIONS,
+  EnFontId,
+  getEnFontFamily,
+  getTypographyPrefs,
+  getZhFontFamily,
+  setTypographyPrefsLocal,
+  TypographyPrefs,
+  ZH_FONT_OPTIONS,
+  ZhFontId,
+} from "@/lib/typography";
 import { AvatarSvg, BrandLogo } from "./AvatarSvg";
 import { useToast } from "./ToastProvider";
 
@@ -82,8 +96,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [quickJumpQ, setQuickJumpQ] = useState("");
   const [speechPrefs, setSpeechPrefs] = useState<SpeechPrefs>(() => getSpeechPrefs());
+  const [typographyPrefs, setTypographyPrefs] = useState<TypographyPrefs>(() =>
+    getTypographyPrefs()
+  );
   const [savingAvatar, setSavingAvatar] = useState(false);
   const sessionIdRef = useRef(`sess_${Date.now()}`);
+
+  useEffect(() => {
+    const initial = getTypographyPrefs();
+    setTypographyPrefs(initial);
+    applyTypographyToDocument(initial);
+  }, []);
 
   // Global Cmd/Ctrl+K quick word lookup shortcut
   useEffect(() => {
@@ -133,7 +156,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       vocabApi
         .getPracticePreferences()
         .then((r) => {
-          if (r.data) setSpeechPrefs(setSpeechPrefsLocal(r.data));
+          if (r.data) {
+            setSpeechPrefs(setSpeechPrefsLocal(r.data));
+            if (r.data.enFont || r.data.zhFont) {
+              const nextTypo = setTypographyPrefsLocal({
+                enFont: r.data.enFont,
+                zhFont: r.data.zhFont,
+              });
+              setTypographyPrefs(nextTypo);
+              applyTypographyToDocument(nextTypo);
+            }
+          }
         })
         .catch(() => {});
       setReady(true);
@@ -182,7 +215,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const updateSpeechPref = (patch: Partial<SpeechPrefs>) => {
     const next = setSpeechPrefsLocal(patch);
     setSpeechPrefs(next);
-    vocabApi.savePracticePreferences(next).catch(() => {});
+    vocabApi.savePracticePreferences({ ...next, ...typographyPrefs }).catch(() => {});
+  };
+
+  const updateTypographyPref = (patch: Partial<TypographyPrefs>) => {
+    const next = setTypographyPrefsLocal(patch);
+    setTypographyPrefs(next);
+    applyTypographyToDocument(next);
+    vocabApi.savePracticePreferences({ ...speechPrefs, ...next }).catch(() => {});
   };
 
   if (!isPublic && !ready) {
@@ -307,14 +347,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {children}
 
-      {/* Avatar & Pronunciation Settings Modal */}
+      {/* Avatar, Pronunciation & Typography Settings Modal */}
       {settingsOpen && user && (
         <div
           className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md"
           onClick={() => setSettingsOpen(false)}
         >
           <div
-            className="glass-popover animate-glass-pop relative w-full max-w-[440px] rounded-[30px] p-7"
+            className="glass-popover animate-glass-pop relative max-h-[88vh] w-full max-w-[520px] overflow-y-auto rounded-[30px] p-6 sm:p-7"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -325,7 +365,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <X className="h-4 w-4" />
             </button>
-            <h2 className="text-lg font-semibold text-[#101113]">个人资料与发音设置</h2>
+            <h2 className="text-lg font-semibold text-[#101113]">个人资料、字体与发音设置</h2>
 
             <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-[#f5f5f7] p-4">
               <div className="flex items-center gap-3">
@@ -422,6 +462,122 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="h-4 w-4 accent-[#1d1d1f]"
                   />
                 </label>
+              </div>
+
+              {/* Typography & Bilingual Font Selector */}
+              <div className="space-y-3.5 border-t border-black/[0.06] pt-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#101113]">
+                    <Type className="h-3.5 w-3.5 text-[#0066d6]" />
+                    <span>中英文字体选择</span>
+                  </div>
+                  {(typographyPrefs.enFont !== DEFAULT_TYPOGRAPHY_PREFS.enFont ||
+                    typographyPrefs.zhFont !== DEFAULT_TYPOGRAPHY_PREFS.zhFont) && (
+                    <button
+                      type="button"
+                      onClick={() => updateTypographyPref(DEFAULT_TYPOGRAPHY_PREFS)}
+                      className="text-[11px] text-[#0066d6] hover:underline"
+                    >
+                      恢复默认
+                    </button>
+                  )}
+                </div>
+
+                {/* Live Bilingual Preview Card */}
+                <div className="rounded-2xl border border-[#313326]/80 bg-[#181912] px-4 py-3.5 text-[#f2eee1] shadow-inner">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span
+                      className="text-2xl font-bold tracking-tight text-[#f7f3e6]"
+                      style={{ fontFamily: getEnFontFamily(typographyPrefs.enFont) }}
+                    >
+                      alcohol
+                    </span>
+                    <span className="font-mono text-[11px] text-[#a8a491]">/ˈælkəhɒl/</span>
+                  </div>
+                  <p
+                    className="mt-1.5 text-[13px] leading-relaxed text-[#e9e4d4]"
+                    style={{
+                      fontFamily: `${getEnFontFamily(typographyPrefs.enFont)}, ${getZhFontFamily(
+                        typographyPrefs.zhFont
+                      )}`,
+                    }}
+                  >
+                    它最初不是酒，是中东妇女描眉的眼粉；经炼金术士提纯为 alcohol vini，演变为今日酒精。
+                  </p>
+                </div>
+
+                {/* English Font Picker */}
+                <div>
+                  <p className="text-[11px] font-medium text-[#6e6e73]">
+                    英文字体（全局英文单词与词源排版）
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {EN_FONT_OPTIONS.map((opt) => {
+                      const active = typographyPrefs.enFont === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateTypographyPref({ enFont: opt.id as EnFontId })}
+                          className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                            active
+                              ? "border-[#1d1d1f] bg-[#1d1d1f] text-white shadow-sm"
+                              : "border-black/[0.06] bg-white/70 text-[#1d1d1f] hover:bg-white"
+                          }`}
+                        >
+                          <span
+                            className="text-[14px] font-semibold leading-tight"
+                            style={{ fontFamily: opt.cssFamily }}
+                          >
+                            {opt.label}
+                          </span>
+                          <span
+                            className={`mt-0.5 text-[10px] ${
+                              active ? "text-white/75" : "text-[#8e8e93]"
+                            }`}
+                          >
+                            {opt.tag}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chinese Font Picker */}
+                <div>
+                  <p className="text-[11px] font-medium text-[#6e6e73]">
+                    中文字体（全局界面与中文讲述，按需极速加载）
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    {ZH_FONT_OPTIONS.map((opt) => {
+                      const active = typographyPrefs.zhFont === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateTypographyPref({ zhFont: opt.id as ZhFontId })}
+                          className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                            active
+                              ? "border-[#1d1d1f] bg-[#1d1d1f] text-white shadow-sm"
+                              : "border-black/[0.06] bg-white/70 text-[#1d1d1f] hover:bg-white"
+                          }`}
+                        >
+                          <span className="text-[13px] font-semibold leading-tight">
+                            {opt.label}
+                          </span>
+                          <span
+                            className={`mt-0.5 text-[10px] ${
+                              active ? "text-white/75" : "text-[#8e8e93]"
+                            }`}
+                          >
+                            {opt.tag}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-2 border-t border-black/[0.06] pt-3 text-xs">
