@@ -181,7 +181,11 @@ export async function lookupOrGenerateEtymology(input: {
         signal: AbortSignal.timeout(40000),
         body: JSON.stringify({
           model: aiCfg.model,
+          max_tokens: 1200,
           temperature: forceRefresh ? 0.65 : 0.45,
+          ...(aiCfg.model.toLowerCase().includes("deepseek")
+            ? { thinking: { type: "disabled" } }
+            : {}),
           messages: [
             {
               role: "system",

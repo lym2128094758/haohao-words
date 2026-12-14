@@ -1151,7 +1151,11 @@ export async function generateDramaScene(input: DramaSceneInput): Promise<DramaS
         signal: AbortSignal.timeout(40000),
         body: JSON.stringify({
           model: aiCfg.model,
+          max_tokens: 1100,
           temperature: forceRefresh ? 0.92 : 0.78,
+          ...(aiCfg.model.toLowerCase().includes("deepseek")
+            ? { thinking: { type: "disabled" } }
+            : {}),
           messages: [
             {
               role: "system",
@@ -1429,7 +1433,11 @@ export function createBatchStorySseResponse(params: {
             body: JSON.stringify({
               model: aiCfg.model,
               stream: true,
+              max_tokens: 1600,
               temperature: 0.85,
+              ...(aiCfg.model.toLowerCase().includes("deepseek")
+                ? { thinking: { type: "disabled" } }
+                : {}),
               messages: [
                 {
                   role: "system",
