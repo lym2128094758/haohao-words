@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser, readDb } from "@/lib/db";
 import { askCuratorAboutWord, CURATOR_QA_PRESETS } from "@/lib/etymology-museum";
+import { getCuratedCuratorAnswer } from "@/lib/curated-curator-qa";
 import { checkAiQuota } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +29,10 @@ export async function POST(req: NextRequest) {
   }
 
   const lower = word.toLowerCase();
+  const isCuratedHit = Boolean(preset && getCuratedCuratorAnswer({ word, preset }));
   const isPresetCached = Boolean(
-    preset && CURATOR_QA_PRESETS[preset] && db.aiCache?.[`etym_qa_v1:${lower}:${preset}`]
+    isCuratedHit ||
+      (preset && CURATOR_QA_PRESETS[preset] && db.aiCache?.[`etym_qa_v1:${lower}:${preset}`])
   );
 
   let allowLlm = true;

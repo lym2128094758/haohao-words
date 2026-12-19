@@ -3,6 +3,10 @@ import { lookupExternalDictionary } from "./dictionary-lookup";
 import { EtymologyEntry, getCuratedEtymology } from "./etymology-curated";
 import { analyzeWordMorphemes, findRootFamilyWords } from "./etymology-morphemes";
 import { getWordById, searchAllWords } from "./vocab-store";
+import {
+  buildWarmOfflineCuratorAnswer,
+  getCuratedCuratorAnswer,
+} from "./curated-curator-qa";
 
 function extractJsonObject(raw: string): any | null {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
@@ -456,6 +460,18 @@ export async function askCuratorAboutWord(input: {
   const db = readDb();
   const cacheKey = presetKey ? `etym_qa_v1:${lower}:${presetKey}` : "";
 
+  // Tier 0: Curated pre-authored human-toned Q&A bank (instant, 0 API tokens!)
+  if (presetKey) {
+    const curatedHit = getCuratedCuratorAnswer({ word, preset: presetKey });
+    if (curatedHit) {
+      return {
+        answer: curatedHit.answer,
+        cached: true,
+        source_type: curatedHit.source_type,
+      };
+    }
+  }
+
   if (cacheKey && db.aiCache?.[cacheKey]?.content) {
     return {
       answer: db.aiCache[cacheKey].content,
@@ -523,38 +539,29 @@ export async function askCuratorAboutWord(input: {
     } catch {}
   }
 
-  // Local 0-API fallback using morphological root family + external dictionary
-  const morph = analyzeWordMorphemes(word);
-  const fam = morph.primaryRoot
-    ? findRootFamilyWords(morph.primaryRoot.matchedPattern, word, 8)
-    : null;
+  // Local 0-API fallback using warm pre-authored curator synthesis + external dictionary
+  const warmFallback = buildWarmOfflineCuratorAnswer({
+    word,
+    preset: presetKey,
+    question: input.question,
+    meaning: input.meaning,
+    hook: input.hook,
+  });
   const ext = await lookupExternalDictionary(word).catch(() => null);
 
-  const lines: string[] = [];
-  if (morph.summaryZh) {
-    lines.push(`**构词拆解**：${morph.summaryZh}`);
-  }
-  if (fam && fam.words.length > 0) {
+  const lines: string[] = [warmFallback];
+  if (ext?.syno_groups?.length && presetKey === "confusables") {
     lines.push(
-      `**同根词族（${morph.primaryRoot?.part}）**：\n` +
-        fam.words.map((w) => `- **${w.word}** ${w.phonetic}：${w.meaning}`).join("\n")
-    );
-  }
-  if (ext?.syno_groups?.length) {
-    lines.push(
-      `**近义词辨析线索**：\n` +
+      `**词典近义词组参考**：\n` +
         ext.syno_groups
           .slice(0, 3)
           .map((g) => `- ${g.pos} ${g.meaning}：${g.words.join(" / ")}`)
           .join("\n")
     );
   }
-  if (lines.length === 0) {
-    lines.push(`当前已自动切换本地词源引擎，暂未检索到更多额外补充。你可以点击卡片上的词根或同源词继续漫游。`);
-  }
   return {
     answer: lines.join("\n\n"),
     cached: false,
-    source_type: "local-morpheme",
+    source_type: "local-curator",
   };
 }

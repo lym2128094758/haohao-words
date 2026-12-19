@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
   BarChart3,
   Brain,
+  Calendar,
   Clock,
   Flame,
   GraduationCap,
@@ -15,25 +16,61 @@ import {
 } from "lucide-react";
 import { flashcardsApi, statisticsApi } from "@/lib/api-client";
 
+type RangePreset = "7d" | "14d" | "30d" | "90d" | "custom";
+
+function formatDateOffset(daysAgo: number): string {
+  const bjtMs = Date.now() + 8 * 3600 * 1000 - daysAgo * 86400 * 1000;
+  return new Date(bjtMs).toISOString().slice(0, 10);
+}
+
 export default function StatisticsPage() {
   const [overview, setOverview] = useState<any>(null);
   const [daily, setDaily] = useState<any[]>([]);
+  const [rangeSummary, setRangeSummary] = useState<any>(null);
   const [fsrsStats, setFsrsStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [rangeLoading, setRangeLoading] = useState(false);
+
+  const [rangePreset, setRangePreset] = useState<RangePreset>("90d");
+  const [startDate, setStartDate] = useState<string>(() => formatDateOffset(89));
+  const [endDate, setEndDate] = useState<string>(() => formatDateOffset(0));
+
+  const fetchRange = useCallback(async (sDate: string, eDate: string) => {
+    setRangeLoading(true);
+    try {
+      const dRes = await statisticsApi.getDaily({ start_date: sDate, end_date: eDate });
+      setDaily(dRes.data || []);
+      setRangeSummary(dRes.summary || null);
+    } finally {
+      setRangeLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     Promise.all([
       statisticsApi.getOverview(),
-      statisticsApi.getDaily(),
+      statisticsApi.getDaily({ start_date: formatDateOffset(89), end_date: formatDateOffset(0) }),
       flashcardsApi.getStats().catch(() => ({ data: null })),
     ])
       .then(([oRes, dRes, fRes]) => {
         setOverview(oRes.data);
         setDaily(dRes.data || []);
+        setRangeSummary(dRes.summary || null);
         setFsrsStats(fRes.data || null);
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const applyPreset = (preset: RangePreset) => {
+    setRangePreset(preset);
+    if (preset === "custom") return;
+    const days = preset === "7d" ? 6 : preset === "14d" ? 13 : preset === "30d" ? 29 : 89;
+    const s = formatDateOffset(days);
+    const e = formatDateOffset(0);
+    setStartDate(s);
+    setEndDate(e);
+    fetchRange(s, e);
+  };
 
   if (loading) {
     return <div className="py-20 text-center text-sm text-[#696a6d]">正在汇总学习数据…</div>;
@@ -52,6 +89,13 @@ export default function StatisticsPage() {
     (a, b) => b.mastered + b.learning - (a.mastered + a.learning) || b.total - a.total
   );
 
+  const retrievabilityValid =
+    typeof fsrsStats?.average_retrievability === "number" &&
+    Number.isFinite(fsrsStats.average_retrievability);
+
+  const showBarChart = daily.length > 0 && daily.length <= 31;
+  const maxEvents = Math.max(1, ...daily.map((d) => (d.events || 0) + (d.minutes || 0)));
+
   return (
     <main className="mx-auto w-full space-y-6 px-4 pb-20 pt-6 sm:px-6 lg:px-8 2xl:px-10">
       <div>
@@ -59,7 +103,7 @@ export default function StatisticsPage() {
           <BarChart3 className="h-5 w-5" /> 学习统计与打卡看板
         </h1>
         <p className="mt-1 text-xs text-[#696a6d]">
-          自动汇总有效学习专注时长、90 天打卡热力图、练习记录与全部 24 本词库掌握进度。
+          自动汇总有效学习专注时长、自定义日期区间趋势、FSRS 复习预测与全部 24 本词库掌握进度。
         </p>
       </div>
 
@@ -107,6 +151,181 @@ export default function StatisticsPage() {
           </div>
         </section>
       )}
+
+      {/* Date-Range Filterable Trend & Heatmap */}
+      <section className="glass-panel rounded-[26px] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-1.5 text-base font-semibold text-[#101113]">
+              <Calendar className="h-4 w-4 text-[#0066d6]" /> 学习区间统计与热力图
+            </h2>
+            <p className="mt-0.5 text-xs text-[#696a6d]">
+              按近 7 天、14 天、30 天、90 天或自定义日期区间查看专注时长、练词量与练习正确率
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "7d", label: "近 7 天" },
+                { id: "14d", label: "近 14 天" },
+                { id: "30d", label: "近 30 天" },
+                { id: "90d", label: "近 90 天" },
+                { id: "custom", label: "自定义区间" },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => applyPreset(p.id)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  rangePreset === p.id
+                    ? "bg-[#1d1d1f] text-white"
+                    : "bg-black/[0.045] text-[#52525b] hover:bg-black/[0.08]"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Custom Date Range Pickers */}
+        {rangePreset === "custom" && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-white/65 p-3 text-xs">
+            <span className="text-[#696a6d]">起始日期：</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="rounded-xl border border-black/[0.1] bg-white px-2.5 py-1 text-xs outline-none focus:border-[#0066d6]"
+            />
+            <span className="text-[#696a6d]">至</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="rounded-xl border border-black/[0.1] bg-white px-2.5 py-1 text-xs outline-none focus:border-[#0066d6]"
+            />
+            <button
+              type="button"
+              onClick={() => fetchRange(startDate, endDate)}
+              className="rounded-full bg-[#0066d6] px-4 py-1 text-xs font-medium text-white"
+            >
+              查询区间
+            </button>
+          </div>
+        )}
+
+        {/* Range Summary Metrics Strip */}
+        {rangeSummary && (
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="glass-subcard rounded-2xl p-3.5">
+              <p className="text-[11px] text-[#696a6d]">区间活跃天数</p>
+              <strong className="mt-1 block text-xl font-semibold tabular-nums text-[#101113]">
+                {rangeSummary.active_days}
+                <span className="ml-1 text-xs font-normal text-[#8e8e93]">
+                  / {rangeSummary.total_days} 天
+                </span>
+              </strong>
+            </div>
+            <div className="glass-subcard rounded-2xl p-3.5">
+              <p className="text-[11px] text-[#696a6d]">区间专注时长</p>
+              <strong className="mt-1 block text-xl font-semibold tabular-nums text-[#0066d6]">
+                {rangeSummary.total_minutes}
+                <span className="ml-1 text-xs font-normal text-[#8e8e93]">分钟</span>
+              </strong>
+            </div>
+            <div className="glass-subcard rounded-2xl p-3.5">
+              <p className="text-[11px] text-[#696a6d]">区间练习题量</p>
+              <strong className="mt-1 block text-xl font-semibold tabular-nums text-[#101113]">
+                {rangeSummary.total_answered}
+                <span className="ml-1 text-xs font-normal text-[#8e8e93]">
+                  题 ({rangeSummary.total_practices} 场)
+                </span>
+              </strong>
+            </div>
+            <div className="glass-subcard rounded-2xl p-3.5">
+              <p className="text-[11px] text-[#696a6d]">区间平均正确率</p>
+              <strong className="mt-1 block text-xl font-semibold tabular-nums text-emerald-700">
+                {rangeSummary.avg_accuracy !== null ? `${rangeSummary.avg_accuracy}%` : "暂无"}
+              </strong>
+            </div>
+          </div>
+        )}
+
+        {/* Visualization: Daily Bar Chart for <=31 days, Heatmap Grid for wider ranges */}
+        {rangeLoading ? (
+          <p className="py-10 text-center text-xs text-[#696a6d]">正在刷新区间统计…</p>
+        ) : showBarChart ? (
+          <div className="mt-5 rounded-2xl bg-white/60 p-4">
+            <div className="flex items-center justify-between text-[11px] text-[#696a6d]">
+              <span>每日学习活跃度（悬停柱条查看当日分钟数、练词数与正确率）</span>
+              <span>
+                {startDate} ~ {endDate}
+              </span>
+            </div>
+            <div
+              className="mt-4 grid h-36 items-end gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(0, 1fr))` }}
+            >
+              {daily.map((d) => {
+                const score = (d.events || 0) + (d.minutes || 0);
+                const pct = Math.round((score / maxEvents) * 100);
+                return (
+                  <div
+                    key={d.date}
+                    className="flex h-full flex-col items-center justify-end gap-1"
+                    title={`${d.date}：专注 ${d.minutes} 分钟 · 练习 ${d.practices} 次 · 答题 ${
+                      (d.correct || 0) + (d.wrong || 0)
+                    } 题${d.accuracy !== null ? ` · 正确率 ${d.accuracy}%` : ""}`}
+                  >
+                    <div className="flex w-full flex-1 items-end justify-center">
+                      <div
+                        className={`w-full max-w-[26px] rounded-t-md transition-all ${
+                          score > 0
+                            ? "bg-gradient-to-t from-[#0066d6] to-[#3898ff]"
+                            : "bg-black/[0.06]"
+                        }`}
+                        style={{ height: score > 0 ? `${Math.max(12, pct)}%` : "4px" }}
+                      />
+                    </div>
+                    <span className="truncate font-mono text-[9px] text-[#8e8e93]">
+                      {d.date.slice(5)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[11px] text-[#696a6d]">
+              <span>悬停任意格子可查看当日专注分钟数、练习次数与正确率</span>
+              <div className="flex items-center gap-1.5">
+                <span>少</span>
+                <span className="h-3 w-3 rounded-xs bg-[#f0f0f2]" />
+                <span className="h-3 w-3 rounded-xs bg-[#bbf7d0]" />
+                <span className="h-3 w-3 rounded-xs bg-[#4ade80]" />
+                <span className="h-3 w-3 rounded-xs bg-[#16a34a]" />
+                <span className="h-3 w-3 rounded-xs bg-[#166534]" />
+                <span>多</span>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {daily.map((d) => (
+                <div
+                  key={d.date}
+                  title={`${d.date}：专注 ${d.minutes} 分钟 · 练习 ${d.practices} 次 · 交互 ${
+                    d.events
+                  } 次${d.accuracy !== null ? ` · 正确率 ${d.accuracy}%` : ""}`}
+                  className={`h-4 w-4 rounded-[4px] transition hover:scale-125 ${getTileColor(d)}`}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* FSRS Spaced Repetition Analytics & 7-Day Forecast */}
       {fsrsStats && (
@@ -172,7 +391,7 @@ export default function StatisticsPage() {
             <div className="glass-subcard rounded-2xl p-4">
               <p className="text-[11px] text-[#696a6d]">FSRS 估算提取率（模型值）</p>
               <strong className="mt-1.5 block text-2xl font-semibold tabular-nums text-[#101113]">
-                {fsrsStats.average_retrievability !== null
+                {retrievabilityValid
                   ? `${Math.round(fsrsStats.average_retrievability * 100)}%`
                   : "暂无"}
               </strong>
@@ -293,35 +512,6 @@ export default function StatisticsPage() {
           </div>
         </section>
       )}
-
-      {/* 90-day Heatmap */}
-      <section className="glass-panel rounded-[26px] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[#101113]">近 90 天学习热力图</h2>
-            <p className="text-xs text-[#696a6d]">悬停任意格子可查看当日专注分钟数与练习次数</p>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-[#696a6d]">
-            <span>少</span>
-            <span className="h-3 w-3 rounded-xs bg-[#f0f0f2]" />
-            <span className="h-3 w-3 rounded-xs bg-[#bbf7d0]" />
-            <span className="h-3 w-3 rounded-xs bg-[#4ade80]" />
-            <span className="h-3 w-3 rounded-xs bg-[#16a34a]" />
-            <span className="h-3 w-3 rounded-xs bg-[#166534]" />
-            <span>多</span>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {daily.map((d) => (
-            <div
-              key={d.date}
-              title={`${d.date}：专注 ${d.minutes} 分钟 · 练习 ${d.practices} 次 · 交互 ${d.events} 次`}
-              className={`h-4 w-4 rounded-[4px] transition hover:scale-125 ${getTileColor(d)}`}
-            />
-          ))}
-        </div>
-      </section>
 
       {/* All 24 Books Mastery Breakdown */}
       <section className="glass-panel rounded-[26px] p-6">

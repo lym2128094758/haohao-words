@@ -23,6 +23,9 @@ export async function POST(req: NextRequest) {
     duration_seconds: 0,
     started_at: new Date().toISOString(),
     completed_at: null,
+    chapter_index: body.chapter_index ? Number(body.chapter_index) : null,
+    chapter_size: body.chapter_size ? Number(body.chapter_size) : null,
+    batch_key: body.batch_key ? String(body.batch_key) : null,
   };
   db.practiceSessions.push(session);
   writeDb(db);

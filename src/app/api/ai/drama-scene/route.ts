@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser, readDb } from "@/lib/db";
 import { checkAiQuota } from "@/lib/rate-limit";
-import { generateDramaScene } from "@/lib/drama-theater-engine";
+import { DramaGenreId, DRAMA_GENRE_MAP, generateDramaScene } from "@/lib/drama-theater-engine";
+import { hasCuratedDramaScene } from "@/lib/curated-drama-bank";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +35,12 @@ export async function POST(req: NextRequest) {
   }
 
   const genre = typeof body?.genre === "string" ? body.genre : "palace_drama";
+  const normalizedGenre: DramaGenreId =
+    genre in DRAMA_GENRE_MAP ? (genre as DramaGenreId) : "palace_drama";
   const forceRefresh = Boolean(body?.force_refresh);
-  const cacheKey = word ? `drama_v1:${word.toLowerCase()}:${genre}` : "";
-  const isCached = Boolean(!forceRefresh && cacheKey && db.aiCache?.[cacheKey]);
+  const cacheKey = word ? `drama_v1:${word.toLowerCase()}:${normalizedGenre}` : "";
+  const isCurated = Boolean(!forceRefresh && word && hasCuratedDramaScene(word, normalizedGenre));
+  const isCached = Boolean(isCurated || (!forceRefresh && cacheKey && db.aiCache?.[cacheKey]));
   if (!isCached) {
     const quota = checkAiQuota(user, true);
     if (!quota.allowed) {

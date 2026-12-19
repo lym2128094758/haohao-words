@@ -87,7 +87,7 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
       const type = prefs.accent === "en-GB" ? 1 : 2;
       const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=${type}`;
       const audio = new Audio(url);
-      audio.playbackRate = Math.max(0.65, Math.min(1.4, prefs.rate));
+      audio.playbackRate = Math.max(0.65, Math.min(1.6, prefs.rate));
       activeAudio = audio;
       let settled = false;
       const done = () => {

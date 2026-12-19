@@ -171,6 +171,40 @@ export interface PracticeSession {
   duration_seconds: number;
   started_at: string;
   completed_at: string | null;
+  chapter_index?: number | null;
+  chapter_size?: number | null;
+  batch_key?: string | null;
+}
+
+export interface ChapterProgressRecord {
+  vocabulary_id: string;
+  chapter_index: number;
+  chapter_size: number;
+  completed_ids: number[];
+  correct_ids: number[];
+  wrong_ids: number[];
+  last_batch_key: string;
+  last_accuracy: number;
+  completed_rounds: number;
+  updated_at: string;
+}
+
+export interface ErrorPracticeDraftRecord {
+  id: string;
+  user_id: number;
+  words: {
+    id: number;
+    word: string;
+    phonetic?: string;
+    meaning: string;
+    vocabulary_id?: string;
+    wrong_count?: number;
+  }[];
+  current_index: number;
+  progress_num: number;
+  mode: string;
+  status: "active" | "completed" | "abandoned";
+  updated_at: string;
 }
 
 export interface DbSchema {
@@ -215,7 +249,20 @@ export interface DbSchema {
     defaultCount?: number;
     enFont?: string;
     zhFont?: string;
+    playSpeed?: number;
+    playInterval?: number;
+    repetitions?: number;
+    ignoreCase?: boolean;
+    autoSubmit?: boolean;
+    continuousMode?: boolean;
+    ieltsNumberMode?: boolean;
+    acceptUkUs?: boolean;
+    soundEffects?: boolean;
+    chapterSize?: number;
+    lastCollectVocabId?: string;
   }>;
+  chapterProgress?: Record<string, Record<string, ChapterProgressRecord>>;
+  errorPracticeDrafts?: Record<string, ErrorPracticeDraftRecord>;
   aiConfig?: {
     baseUrl: string;
     apiKey: string;

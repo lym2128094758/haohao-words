@@ -8,6 +8,7 @@ import {
 } from "./db";
 import { lookupExternalDictionary } from "./dictionary-lookup";
 import { findConfusableWords, getBookWords, getWordById, searchAllWords } from "./vocab-store";
+import { findCuratedDramaSpec } from "./curated-drama-bank";
 
 export type DramaGenreId =
   | "palace_drama"
@@ -1105,6 +1106,47 @@ export async function generateDramaScene(input: DramaSceneInput): Promise<DramaS
   const word = localItem?.word || rawWord || "resilience";
   const cacheKey = `drama_v1:${word.toLowerCase()}:${genre}`;
   const db = readDb();
+
+  // Tier 0: Human-crafted curated drama bank (instant, 0 API tokens; bypassed when forceRefresh=true!)
+  if (!forceRefresh) {
+    const curatedSpec = findCuratedDramaSpec(word, genre);
+    if (curatedSpec) {
+      const phonetic = input.phonetic || localItem?.phonetic || "";
+      const pos = input.pos || localItem?.pos || "";
+      const meaning = input.meaning || localItem?.meaning || "";
+      const shortMeaning =
+        meaning
+          .replace(/^[a-z./\s]+/i, "")
+          .split(/[；;。]/)[0]
+          .trim()
+          .slice(0, 26) || word;
+      const distractors = pickDistractors(word, meaning, 3);
+      const h = hashWord(word.toLowerCase(), genre.length * 19);
+      return {
+        title: curatedSpec.title,
+        genre,
+        genre_label: meta.label,
+        setting: curatedSpec.setting,
+        word,
+        phonetic,
+        pos,
+        meaning,
+        lines: curatedSpec.lines,
+        challenge: {
+          prompt: curatedSpec.challenge_prompt,
+          sentence_with_blank: curatedSpec.sentence_with_blank,
+          correct_word: word,
+          options: buildShuffledOptions(word, shortMeaning, distractors, h),
+          success_reaction: curatedSpec.success_reaction,
+          fail_hint: `提示：目标词意为「${shortMeaning}」，首字母「${word[0]}」，共 ${word.length} 个字母。`,
+        },
+        memory_anchor: curatedSpec.memory_anchor,
+        source_type: "curated-drama",
+        cached: true,
+        generated_at: new Date().toISOString(),
+      };
+    }
+  }
 
   if (!forceRefresh && db.aiCache?.[cacheKey]) {
     try {

@@ -276,16 +276,58 @@ export const studyToolsApi = {
   getWrongWords: () => apiRequest<{ success: boolean; data: any[] }>("/study-tools/wrong-words"),
   deleteWrongWord: (id: string) =>
     apiRequest(`/study-tools/wrong-words/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getWrongDraft: () =>
+    apiRequest<{ success: boolean; data: any | null }>("/study-tools/wrong-words/draft", {
+      cache: "no-store",
+    }),
+  saveWrongDraft: (payload: {
+    words: any[];
+    mode?: string;
+    current_index?: number;
+    progress_num?: number;
+  }) =>
+    apiRequest<{ success: boolean; data: any }>("/study-tools/wrong-words/draft", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  patchWrongDraft: (payload: { word_id?: number | string; status?: "completed" | "abandoned" }) =>
+    apiRequest<{ success: boolean; data: any }>("/study-tools/wrong-words/draft", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteWrongDraft: () =>
+    apiRequest("/study-tools/wrong-words/draft", { method: "DELETE" }),
 };
 
 export const practiceApi = {
-  start: (vocabularyId: string, practiceType: string, totalQuestions: number) =>
+  getChapters: (vocabId: string, size = 30) =>
+    apiRequest<{ success: boolean; data: any }>(
+      `/practice/chapters?vocab=${encodeURIComponent(vocabId)}&size=${size}`,
+      { cache: "no-store" }
+    ),
+  getChapterWords: (vocabId: string, chapter: number, size = 30) =>
+    apiRequest<{ success: boolean; data: any }>(
+      `/practice/chapters?vocab=${encodeURIComponent(vocabId)}&size=${size}&chapter=${chapter}`,
+      { cache: "no-store" }
+    ),
+  resetChapter: (vocabId: string, chapter: number, size = 30) =>
+    apiRequest(
+      `/practice/chapters?vocab=${encodeURIComponent(vocabId)}&size=${size}&chapter=${chapter}`,
+      { method: "DELETE" }
+    ),
+  start: (
+    vocabularyId: string,
+    practiceType: string,
+    totalQuestions: number,
+    extra?: { chapter_index?: number | null; chapter_size?: number | null; batch_key?: string | null }
+  ) =>
     apiRequest<{ success: boolean; data: any }>("/practice/start", {
       method: "POST",
       body: JSON.stringify({
         vocabulary_id: vocabularyId,
         practice_type: practiceType,
         total_questions: totalQuestions,
+        ...(extra || {}),
       }),
     }),
   submit: (payload: {
@@ -296,6 +338,11 @@ export const practiceApi = {
     correct_answer: string;
     is_correct: boolean;
     time_spent_seconds: number;
+    vocabulary_id?: string;
+    chapter_index?: number | null;
+    chapter_size?: number | null;
+    batch_key?: string | null;
+    is_error_draft?: boolean;
   }) =>
     apiRequest("/practice/submit", {
       method: "POST",
@@ -306,6 +353,9 @@ export const practiceApi = {
     correct_answers: number;
     wrong_answers: number;
     duration_seconds: number;
+    chapter_index?: number | null;
+    chapter_size?: number | null;
+    is_error_draft?: boolean;
   }) =>
     apiRequest("/practice/complete", {
       method: "POST",
@@ -317,7 +367,15 @@ export const practiceApi = {
 
 export const statisticsApi = {
   getOverview: () => apiRequest<{ success: boolean; data: any }>("/statistics/overview"),
-  getDaily: () => apiRequest<{ success: boolean; data: any[] }>("/statistics/daily"),
+  getDaily: (params?: { start_date?: string; end_date?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.start_date) sp.set("start_date", params.start_date);
+    if (params?.end_date) sp.set("end_date", params.end_date);
+    const qs = sp.toString();
+    return apiRequest<{ success: boolean; data: any[]; summary?: any }>(
+      `/statistics/daily${qs ? `?${qs}` : ""}`
+    );
+  },
   recordSegment: (payload: {
     segment_id: string;
     session_id: string;

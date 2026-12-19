@@ -12,6 +12,18 @@ const DEFAULT_PRACTICE_PREFS = {
   defaultCount: 10,
   enFont: "newsreader",
   zhFont: "system-cn",
+  // 爱听写-grade dictation preferences
+  playSpeed: 1.0,
+  playInterval: 2,
+  repetitions: 2,
+  ignoreCase: true,
+  autoSubmit: false,
+  continuousMode: false,
+  ieltsNumberMode: false,
+  acceptUkUs: true,
+  soundEffects: true,
+  chapterSize: 30,
+  lastCollectVocabId: "",
 };
 
 export async function GET(req: NextRequest) {
@@ -38,7 +50,7 @@ export async function PUT(req: NextRequest) {
     ...DEFAULT_PRACTICE_PREFS,
     ...(db.practicePreferences[key] || {}),
     ...(body.accent === "en-US" || body.accent === "en-GB" ? { accent: body.accent } : {}),
-    ...(typeof body.rate === "number" ? { rate: Math.max(0.6, Math.min(1.4, body.rate)) } : {}),
+    ...(typeof body.rate === "number" ? { rate: Math.max(0.6, Math.min(1.5, body.rate)) } : {}),
     ...(typeof body.autoPlayOnClick === "boolean" ? { autoPlayOnClick: body.autoPlayOnClick } : {}),
     ...(typeof body.autoPlayInPractice === "boolean"
       ? { autoPlayInPractice: body.autoPlayInPractice }
@@ -49,6 +61,29 @@ export async function PUT(req: NextRequest) {
       : {}),
     ...(typeof body.zhFont === "string" && VALID_ZH_FONTS.has(body.zhFont)
       ? { zhFont: body.zhFont }
+      : {}),
+    ...(typeof body.playSpeed === "number"
+      ? { playSpeed: Math.max(0.75, Math.min(1.5, body.playSpeed)) }
+      : {}),
+    ...(typeof body.playInterval === "number"
+      ? { playInterval: Math.max(1, Math.min(8, Math.round(body.playInterval))) }
+      : {}),
+    ...(typeof body.repetitions === "number"
+      ? { repetitions: [0, 1, 2, 3, 5].includes(body.repetitions) ? body.repetitions : 2 }
+      : {}),
+    ...(typeof body.ignoreCase === "boolean" ? { ignoreCase: body.ignoreCase } : {}),
+    ...(typeof body.autoSubmit === "boolean" ? { autoSubmit: body.autoSubmit } : {}),
+    ...(typeof body.continuousMode === "boolean" ? { continuousMode: body.continuousMode } : {}),
+    ...(typeof body.ieltsNumberMode === "boolean"
+      ? { ieltsNumberMode: body.ieltsNumberMode }
+      : {}),
+    ...(typeof body.acceptUkUs === "boolean" ? { acceptUkUs: body.acceptUkUs } : {}),
+    ...(typeof body.soundEffects === "boolean" ? { soundEffects: body.soundEffects } : {}),
+    ...(typeof body.chapterSize === "number" && [20, 25, 30, 50].includes(body.chapterSize)
+      ? { chapterSize: body.chapterSize }
+      : {}),
+    ...(typeof body.lastCollectVocabId === "string"
+      ? { lastCollectVocabId: body.lastCollectVocabId }
       : {}),
   };
   writeDb(db);

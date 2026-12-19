@@ -218,6 +218,8 @@ interface GlassCollectionPickerProps {
   className?: string;
 }
 
+const LAST_COLLECT_STORAGE_KEY = "haohao_last_collect_vocab_id";
+
 export function GlassCollectionPicker({
   collections,
   onSelect,
@@ -231,13 +233,31 @@ export function GlassCollectionPicker({
   const [mounted, setMounted] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const [lastUsedId, setLastUsedId] = useState<string>("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState({ top: 0, left: 0, width: 248 });
 
   useEffect(() => {
     setMounted(true);
+    try {
+      setLastUsedId(localStorage.getItem(LAST_COLLECT_STORAGE_KEY) || "");
+    } catch {}
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    try {
+      setLastUsedId(localStorage.getItem(LAST_COLLECT_STORAGE_KEY) || "");
+    } catch {}
+  }, [open]);
+
+  const orderedCollections = React.useMemo(() => {
+    if (!lastUsedId) return collections;
+    const hit = collections.find((c) => c.id === lastUsedId);
+    if (!hit) return collections;
+    return [hit, ...collections.filter((c) => c.id !== lastUsedId)];
+  }, [collections, lastUsedId]);
 
   const updatePosition = () => {
     const el = triggerRef.current;
@@ -340,28 +360,42 @@ export function GlassCollectionPicker({
               选择要收录的自建词库
             </div>
             <div className="max-h-56 space-y-0.5 overflow-y-auto">
-              {collections.length > 0 ? (
-                collections.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={async () => {
-                      await onSelect(c.id);
-                      setOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 rounded-[14px] px-3 py-2 text-left text-[13px] font-medium text-[#1d1d1f] transition-colors hover:bg-[#007aff]/10 hover:text-[#0066d6]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <FolderHeart className="h-3.5 w-3.5 shrink-0 opacity-65" />
-                      <span className="truncate">{c.name}</span>
-                    </span>
-                    {typeof c.word_count === "number" && (
-                      <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] text-[#6e6e73]">
-                        {c.word_count} 词
+              {orderedCollections.length > 0 ? (
+                orderedCollections.map((c) => {
+                  const isLast = c.id === lastUsedId;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          localStorage.setItem(LAST_COLLECT_STORAGE_KEY, c.id);
+                        } catch {}
+                        setLastUsedId(c.id);
+                        await onSelect(c.id);
+                        setOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded-[14px] px-3 py-2 text-left text-[13px] font-medium transition-colors hover:bg-[#007aff]/10 hover:text-[#0066d6] ${
+                        isLast ? "bg-[#007aff]/[0.07] text-[#0066d6]" : "text-[#1d1d1f]"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <FolderHeart className="h-3.5 w-3.5 shrink-0 opacity-65" />
+                        <span className="truncate">{c.name}</span>
+                        {isLast && (
+                          <span className="shrink-0 rounded-full bg-[#007aff]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#0066d6]">
+                            沿用上次
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </button>
-                ))
+                      {typeof c.word_count === "number" && (
+                        <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] text-[#6e6e73]">
+                          {c.word_count} 词
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
               ) : (
                 <p className="px-3 py-3 text-center text-xs text-[#8e8e93]">暂无自建词库</p>
               )}
