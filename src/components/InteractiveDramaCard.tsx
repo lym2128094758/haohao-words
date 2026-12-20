@@ -246,9 +246,12 @@ export function InteractiveDramaCard({
                 <Sparkles className="h-3 w-3" />
                 {isLlm
                   ? `AI 专属定制 (${String(scene.source_type).replace(/^llm:/, "")})${scene.cached ? " · 已缓存" : ""}`
+                  : scene.source_type === "curated-drama"
+                  ? "馆藏精编剧本 · 0 API 消耗秒出（点「换一版」可由 AI 现编新剧）"
                   : "离线动态剧场 · 配置大模型 API 可解锁无限原创剧情"}
               </span>
               {!isLlm &&
+                scene.source_type !== "curated-drama" &&
                 (onOpenApiSettings ? (
                   <button
                     type="button"

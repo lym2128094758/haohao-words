@@ -215,7 +215,16 @@ function AiTheaterStudioInner() {
     const t = window.setTimeout(() => {
       vocabApi
         .searchWords(q)
-        .then((r) => setCastCandidates((r.data || []).slice(0, 6)))
+        .then((r) => {
+          const seen = new Set<string>();
+          const unique = (r.data || []).filter((item: any) => {
+            const lw = String(item?.word || "").trim().toLowerCase();
+            if (!lw || seen.has(lw)) return false;
+            seen.add(lw);
+            return true;
+          });
+          setCastCandidates(unique.slice(0, 6));
+        })
         .catch(() => {});
     }, 180);
     return () => window.clearTimeout(t);
@@ -227,7 +236,13 @@ function AiTheaterStudioInner() {
       vocabApi
         .searchWords(singleQuery.trim())
         .then((r) => {
-          const list = r.data || [];
+          const seen = new Set<string>();
+          const list = (r.data || []).filter((item: any) => {
+            const lw = String(item?.word || "").trim().toLowerCase();
+            if (!lw || seen.has(lw)) return false;
+            seen.add(lw);
+            return true;
+          });
           setSingleList(list);
           if (singleQuery.trim() && list.length > 0) {
             setSingleSelected(list[0]);
