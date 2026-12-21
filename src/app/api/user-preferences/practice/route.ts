@@ -12,7 +12,7 @@ const DEFAULT_PRACTICE_PREFS = {
   defaultCount: 10,
   enFont: "newsreader",
   zhFont: "system-cn",
-  // 爱听写-grade dictation preferences
+  // Dictation & grading preferences
   playSpeed: 1.0,
   playInterval: 2,
   repetitions: 2,

@@ -17,7 +17,7 @@ import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "好好记单词",
-  description: "好好记单词 — 词库学习、听写默写与 AI 助记（本地完整版）",
+  description: "好好记单词 — 词源博物馆、FSRS 智能闪卡、AI 情景剧场与全能听写工作台",
   manifest: "/manifest.json",
 };
 

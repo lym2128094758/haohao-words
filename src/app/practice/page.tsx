@@ -16,6 +16,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  ScrollText,
   Settings2,
   Sparkles,
   Volume2,
@@ -23,7 +24,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { personalVocabApi, practiceApi, studyToolsApi, vocabApi } from "@/lib/api-client";
-import { getSpeechPrefs, setSpeechPrefsLocal, speakWord, stopSpeaking } from "@/lib/speech";
+import {
+  getSpeechPrefs,
+  preloadWordAudio,
+  setSpeechPrefsLocal,
+  speakWord,
+  stopSpeaking,
+} from "@/lib/speech";
 import {
   ErrorPracticeDraft,
   gradeDictationAnswer,
@@ -34,6 +41,7 @@ import {
 import { useToast } from "@/components/ToastProvider";
 import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
+import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 
 type SourceKind = "public" | "wrong" | "new" | "personal";
 type PracticeMode = "dictation" | "listen_choice" | "spelling" | "choice";
@@ -182,6 +190,10 @@ function PracticeInner() {
   const [continuousPaused, setContinuousPaused] = useState(false);
   const [retryingQueue, setRetryingQueue] = useState(false);
 
+  // Instant Etymology / Quick-Card drawer right inside Practice
+  const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
+  const [panelTab, setPanelTab] = useState<PanelTab | undefined>(undefined);
+
   // Refs for clean teardown & race-condition protection
   const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -224,6 +236,26 @@ function PracticeInner() {
       stopAudioLoop();
     };
   }, [stopAudioLoop]);
+
+  const openWordInspector = useCallback(
+    (
+      item: { id?: number; word: string; phonetic?: string; meaning?: string; vocabulary_id?: string },
+      tab: PanelTab
+    ) => {
+      stopAudioLoop();
+      setPanelTab(tab);
+      setPanelWord({
+        id: item.id && item.id < 900000 ? item.id : undefined,
+        word: item.word,
+        phonetic: item.phonetic || "",
+        meaning: item.meaning || "",
+        vocabulary_id: item.vocabulary_id || activeChapterMeta?.vocabId,
+        vocabulary_name: sessionLabel || "听写练习",
+        source: item.id && item.id < 900000 ? "public" : "dictionary",
+      });
+    },
+    [activeChapterMeta?.vocabId, sessionLabel, stopAudioLoop]
+  );
 
   // Load saved config from localStorage + backend preferences
   useEffect(() => {
@@ -803,7 +835,7 @@ function PracticeInner() {
     ]
   );
 
-  // Trigger audio loop whenever active word changes
+  // Trigger audio loop whenever active word changes & preload next word's audio cleanly
   useEffect(() => {
     if (!sessionId || done || !current) {
       stopAudioLoop();
@@ -811,6 +843,9 @@ function PracticeInner() {
     }
     activeWordKeyRef.current = `${sessionId}:${index}:${current.id}:${current.word}`;
     setAudioPlayCount(0);
+    if (words[index + 1]?.word) {
+      preloadWordAudio(words[index + 1].word, cfg.accent);
+    }
     if (feedback === "idle") {
       startAudioLoopForWord(current.word);
     }
@@ -898,7 +933,7 @@ function PracticeInner() {
 
   // Keyboard shortcuts: Enter -> Next after answer; 1-4 -> choice option; Ctrl+Space / F2 -> replay audio
   useEffect(() => {
-    if (!sessionId || done || !current) return;
+    if (!sessionId || done || !current || panelWord) return;
     const onKey = (e: KeyboardEvent) => {
       if (feedback !== "idle" && e.key === "Enter") {
         e.preventDefault();
@@ -933,6 +968,7 @@ function PracticeInner() {
     feedback,
     handleNext,
     mode,
+    panelWord,
     sessionId,
     submitAnswer,
   ]);
@@ -976,7 +1012,7 @@ function PracticeInner() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[#101113]">
-              爱听写级 · 听写、默写与速测工作台
+              全能听写、默写与速测工作台
             </h1>
             <p className="mt-1 text-xs text-[#696a6d]">
               四模式切换 · 章节顺序续学 · 24 条智能判题规则（含雅思数字/单位/英美拼写互通）· 连续听写与错词草稿续练
@@ -1558,14 +1594,30 @@ function PracticeInner() {
                         </div>
                         <p className="mt-0.5 truncate text-[11px] text-[#52525b]">{it.meaning}</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => speakWord(it.word, { accent: cfg.accent, rate: cfg.playSpeed })}
-                        className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full"
-                        aria-label={`朗读 ${it.word}`}
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openWordInspector({ id: it.word_id, word: it.word, phonetic: it.phonetic, meaning: it.meaning }, "etymology")}
+                          className="glass-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#7c3aed] hover:bg-white"
+                        >
+                          <ScrollText className="h-3 w-3" /> 词源
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openWordInspector({ id: it.word_id, word: it.word, phonetic: it.phonetic, meaning: it.meaning }, "basic_memory")}
+                          className="glass-pill-blue inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#1759a8]"
+                        >
+                          <Sparkles className="h-3 w-3" /> 速记卡
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(it.word, { accent: cfg.accent, rate: cfg.playSpeed })}
+                          className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full"
+                          aria-label={`朗读 ${it.word}`}
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1862,9 +1914,23 @@ function PracticeInner() {
                       : `正确答案：${current.word} ${current.phonetic || ""} — ${current.meaning}`}
                   </span>
                 </div>
-                {!cfg.soundEffects && (
-                  <VolumeX className="h-3.5 w-3.5 opacity-50" />
-                )}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openWordInspector(current, "etymology")}
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white/85 px-3 text-xs font-medium text-[#5b21b6] shadow-2xs transition hover:bg-white"
+                  >
+                    <ScrollText className="h-3.5 w-3.5" /> 看词源典故
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openWordInspector(current, "basic_memory")}
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white/85 px-3 text-xs font-medium text-[#0055b8] shadow-2xs transition hover:bg-white"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" /> 开速记卡
+                  </button>
+                  {!cfg.soundEffects && <VolumeX className="h-3.5 w-3.5 opacity-50" />}
+                </div>
               </div>
             )}
           </div>
@@ -1984,6 +2050,19 @@ function PracticeInner() {
           </div>
         </div>
       )}
+      <WordAiMemoryPanel
+        open={Boolean(panelWord)}
+        word={panelWord}
+        initialTab={panelTab}
+        onClose={() => setPanelWord(null)}
+        jumpHref={
+          panelWord?.vocabulary_id && panelWord.id
+            ? `/vocabulary/${panelWord.vocabulary_id}?wordId=${panelWord.id}&q=${encodeURIComponent(panelWord.word)}`
+            : panelWord
+            ? `/search?q=${encodeURIComponent(panelWord.word)}`
+            : undefined
+        }
+      />
     </main>
   );
 }

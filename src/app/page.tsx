@@ -7,11 +7,21 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  Headphones,
+  Layers,
   PlayCircle,
+  ScrollText,
   Search,
+  Sparkles,
   Volume2,
 } from "lucide-react";
-import { vocabApi } from "@/lib/api-client";
+import {
+  etymologyApi,
+  flashcardsApi,
+  practiceApi,
+  studyToolsApi,
+  vocabApi,
+} from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
 
 export default function HomePage() {
@@ -25,6 +35,12 @@ export default function HomePage() {
   const [lastVocabId, setLastVocabId] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
+  // Daily 10-minute learning flow widgets
+  const [fsrsStats, setFsrsStats] = useState<any>(null);
+  const [dailyEtym, setDailyEtym] = useState<any>(null);
+  const [wrongDraft, setWrongDraft] = useState<any>(null);
+  const [practiceSummary, setPracticeSummary] = useState<any>(null);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       setLastVocabId(localStorage.getItem("haohao_last_vocab_id") || "");
@@ -35,6 +51,24 @@ export default function HomePage() {
         setBooks(bRes.data || []);
       })
       .finally(() => setLoading(false));
+
+    // Non-blocking fetch for the "Today's 10-Min Study Flow" strip
+    flashcardsApi
+      .getStats()
+      .then((r) => setFsrsStats(r.data || null))
+      .catch(() => {});
+    etymologyApi
+      .getMuseum()
+      .then((r) => setDailyEtym(r.data?.daily || null))
+      .catch(() => {});
+    studyToolsApi
+      .getWrongDraft()
+      .then((r) => setWrongDraft(r.data || null))
+      .catch(() => {});
+    practiceApi
+      .getStatistics()
+      .then((r) => setPracticeSummary(r.data || null))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -75,6 +109,11 @@ export default function HomePage() {
     }
   };
 
+  const dailyEntry = dailyEtym?.entry || null;
+  const hasActiveDraft = Boolean(
+    wrongDraft && wrongDraft.status === "active" && wrongDraft.words?.length > 0
+  );
+
   return (
     <main className="mx-auto w-full px-4 pb-20 pt-5 sm:px-6 lg:px-8 2xl:px-10">
       {/* Focused Hero: Continue Study + Instant Search + Compact Metrics */}
@@ -85,7 +124,7 @@ export default function HomePage() {
               今天想背哪一组词？
             </h1>
             <p className="mt-1.5 text-sm text-[#696a6d]">
-              24 本全量词库、柯林斯权威查词与互动语境实战，随开随学。
+              24 本全量词库、词源博物馆、FSRS 智能闪卡与全能听写工作台，随开随学。
             </p>
             {resumeBook && (
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -100,7 +139,7 @@ export default function HomePage() {
                   href={`/practice?vocab=${resumeBook.id}`}
                   className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#101113]"
                 >
-                  快速听写
+                  章节听写
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -198,6 +237,120 @@ export default function HomePage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
+      </section>
+
+      {/* Today's 10-Minute Study Flow Bento Strip */}
+      <section className="mt-5 grid gap-3.5 lg:grid-cols-3">
+        {/* Card 1: FSRS Due Flashcards */}
+        <Link
+          href="/flashcards"
+          className="glass-card group flex flex-col justify-between rounded-[24px] p-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0066d6]/12 px-2.5 py-1 text-[11px] font-semibold text-[#0055b8]">
+              <Layers className="h-3.5 w-3.5" /> 第 1 步 · 智能闪卡复习
+            </span>
+            <ArrowRight className="h-4 w-4 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-[#0066d6]" />
+          </div>
+          <div className="mt-3">
+            <p className="text-lg font-semibold tracking-tight text-[#101113]">
+              {fsrsStats
+                ? fsrsStats.due_now_total > 0
+                  ? `今日到期 ${fsrsStats.due_now_total} 张卡`
+                  : "今日到期卡已清空"
+                : "FSRS 智能间隔复习"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#696a6d]">
+              {fsrsStats
+                ? `今日已复习 ${fsrsStats.today_reviewed} 次 · 已追踪 ${fsrsStats.total_tracked_cards} 张记忆卡`
+                : "根据艾宾浩斯与 FSRS 曲线，精准推送快遗忘的单词"}
+            </p>
+          </div>
+        </Link>
+
+        {/* Card 2: Word of the Day Etymology */}
+        <div className="glass-card group flex flex-col justify-between rounded-[24px] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+              <ScrollText className="h-3.5 w-3.5" /> 第 2 步 · 今日一词典故
+            </span>
+            {dailyEntry && (
+              <button
+                type="button"
+                onClick={() => speakWord(dailyEntry.word)}
+                className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full text-[#52525b] hover:text-[#101113]"
+                aria-label={`朗读今日一词 ${dailyEntry.word}`}
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <Link
+            href={dailyEntry ? `/etymology?word=${encodeURIComponent(dailyEntry.word)}` : "/etymology"}
+            className="mt-3 block"
+          >
+            <div className="flex items-baseline gap-2">
+              <strong className="font-en-display text-lg font-semibold text-[#101113] group-hover:text-[#0066d6]">
+                {dailyEntry?.word || "词源博物馆"}
+              </strong>
+              {dailyEntry?.phonetic && (
+                <span className="text-xs text-[#696a6d]">{dailyEntry.phonetic}</span>
+              )}
+            </div>
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#52525b]">
+              {dailyEntry?.hook || "每天 1 分钟读懂一个单词的前世今生，从词根记住一串词。"}
+            </p>
+          </Link>
+        </div>
+
+        {/* Card 3: Dictation / Wrong-Word Draft Resume */}
+        <Link
+          href={
+            hasActiveDraft
+              ? "/practice?source=wrong_draft"
+              : resumeBook
+              ? `/practice?vocab=${resumeBook.id}`
+              : "/practice"
+          }
+          className={`glass-card group flex flex-col justify-between rounded-[24px] p-5 ${
+            hasActiveDraft ? "ring-1 ring-amber-400/60" : ""
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                hasActiveDraft
+                  ? "bg-amber-500/15 text-amber-900"
+                  : "bg-emerald-500/12 text-emerald-800"
+              }`}
+            >
+              {hasActiveDraft ? (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" /> 断点续练 · 错词草稿
+                </>
+              ) : (
+                <>
+                  <Headphones className="h-3.5 w-3.5" /> 第 3 步 · 听写巩固验收
+                </>
+              )}
+            </span>
+            <ArrowRight className="h-4 w-4 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-[#101113]" />
+          </div>
+          <div className="mt-3">
+            <p className="text-lg font-semibold tracking-tight text-[#101113]">
+              {hasActiveDraft
+                ? `续练未完成错词 (${wrongDraft.progress_num}/${wrongDraft.words.length})`
+                : practiceSummary?.total_sessions > 0
+                ? `累计练完 ${practiceSummary.total_sessions} 轮 · 正确率 ${practiceSummary.accuracy}%`
+                : "按章节开启今日听写"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#696a6d]">
+              {hasActiveDraft
+                ? "上次错词练习已保存断点，点击立刻回到中断词条继续巩固"
+                : "支持听写 / 听音选义 / 默写 / 看词选义 4 模式与章节断点续学"}
+            </p>
+          </div>
+        </Link>
       </section>
 
       {/* Vocabulary Books — Immediately Visible Above the Fold */}
