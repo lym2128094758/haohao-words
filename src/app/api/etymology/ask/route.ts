@@ -9,12 +9,6 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const db = readDb();
   const user = getAuthUser(req, db);
-  if (!user) {
-    return NextResponse.json(
-      { success: false, error: { code: "INVALID_TOKEN", message: "未登录或登录已过期" } },
-      { status: 401 }
-    );
-  }
 
   const body = await req.json().catch(() => ({}));
   const word = String(body?.word || "").trim();
@@ -35,10 +29,12 @@ export async function POST(req: NextRequest) {
       (preset && CURATOR_QA_PRESETS[preset] && db.aiCache?.[`etym_qa_v1:${lower}:${preset}`])
   );
 
-  let allowLlm = true;
+  let allowLlm = Boolean(user);
   let quotaNotice = "";
 
-  if (!isPresetCached) {
+  if (!user && !isPresetCached) {
+    quotaNotice = "访客体验模式已使用本地精编与同根引擎回复；登录后可向 AI 馆长自由追问。";
+  } else if (user && !isPresetCached) {
     const quota = checkAiQuota(user, true);
     if (!quota.allowed) {
       allowLlm = false;

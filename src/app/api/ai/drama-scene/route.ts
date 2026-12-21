@@ -9,12 +9,6 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const db = readDb();
   const user = getAuthUser(req, db);
-  if (!user) {
-    return NextResponse.json(
-      { success: false, error: { code: "INVALID_TOKEN", message: "未登录或登录已过期" } },
-      { status: 401 }
-    );
-  }
 
   let body: any = {};
   try {
@@ -37,17 +31,16 @@ export async function POST(req: NextRequest) {
   const genre = typeof body?.genre === "string" ? body.genre : "palace_drama";
   const normalizedGenre: DramaGenreId =
     genre in DRAMA_GENRE_MAP ? (genre as DramaGenreId) : "palace_drama";
-  const forceRefresh = Boolean(body?.force_refresh);
+  const forceRefresh = Boolean(user && body?.force_refresh);
   const cacheKey = word ? `drama_v1:${word.toLowerCase()}:${normalizedGenre}` : "";
   const isCurated = Boolean(!forceRefresh && word && hasCuratedDramaScene(word, normalizedGenre));
   const isCached = Boolean(isCurated || (!forceRefresh && cacheKey && db.aiCache?.[cacheKey]));
-  if (!isCached) {
+  let allowLlm = Boolean(user);
+
+  if (user && !isCached) {
     const quota = checkAiQuota(user, true);
     if (!quota.allowed) {
-      return NextResponse.json(
-        { success: false, error: { code: "RATE_LIMITED", message: quota.message } },
-        { status: 429 }
-      );
+      allowLlm = false;
     }
   }
 
@@ -61,6 +54,7 @@ export async function POST(req: NextRequest) {
     example_cn: typeof body?.example_cn === "string" ? body.example_cn : undefined,
     genre,
     forceRefresh,
+    allowLlm,
   });
 
   return NextResponse.json({

@@ -9,14 +9,18 @@ import {
   Command,
   Dices,
   FolderHeart,
+  Grid2x2,
   Layers,
+  LogIn,
   LogOut,
+  Moon,
   PenTool,
   ScrollText,
   Search,
   Settings,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Type,
   Volume2,
   Wrench,
@@ -37,6 +41,7 @@ import {
   ZH_FONT_OPTIONS,
   ZhFontId,
 } from "@/lib/typography";
+import { AppTheme, applyThemeToDocument, getThemePref, setThemePref } from "@/lib/theme";
 import { AvatarSvg, BrandLogo } from "./AvatarSvg";
 import { useToast } from "./ToastProvider";
 
@@ -51,6 +56,9 @@ interface AppUser {
 
 interface AppContextValue {
   user: AppUser | null;
+  authChecked: boolean;
+  theme: AppTheme;
+  toggleTheme: () => void;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
   openSettingsModal: () => void;
@@ -58,6 +66,9 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue>({
   user: null,
+  authChecked: false,
+  theme: "light",
+  toggleTheme: () => {},
   refreshAuth: async () => {},
   logout: async () => {},
   openSettingsModal: () => {},
@@ -67,14 +78,24 @@ export function useApp() {
   return useContext(AppContext);
 }
 
-const PUBLIC_PATHS = new Set([
-  "/login",
-  "/register",
-  "/terms",
-  "/privacy",
-  "/vocabulary-preview",
-  "/shortcuts",
-]);
+const BARE_PATHS = new Set(["/login", "/register", "/terms", "/privacy"]);
+
+function isGuestBrowsablePath(pathname: string): boolean {
+  if (BARE_PATHS.has(pathname)) return true;
+  if (
+    pathname === "/" ||
+    pathname === "/vocabulary-preview" ||
+    pathname === "/shortcuts" ||
+    pathname.startsWith("/vocabulary/") ||
+    pathname.startsWith("/etymology") ||
+    pathname.startsWith("/search") ||
+    pathname.startsWith("/practice") ||
+    pathname.startsWith("/ai-memory")
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function randomAvatarSeed(): string {
   const arr = new Uint8Array(16);
@@ -86,13 +107,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const toast = useToast();
-  const isPublic = PUBLIC_PATHS.has(pathname);
-  const isBarePage = pathname === "/login" || pathname === "/terms" || pathname === "/privacy";
+  const isBarePage = BARE_PATHS.has(pathname);
+  const isGuestAllowed = isGuestBrowsablePath(pathname);
 
   const [user, setUser] = useState<AppUser | null>(null);
-  const [ready, setReady] = useState(isPublic);
+  const [authChecked, setAuthChecked] = useState(false);
 
+  const [theme, setTheme] = useState<AppTheme>("light");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [quickJumpQ, setQuickJumpQ] = useState("");
   const [speechPrefs, setSpeechPrefs] = useState<SpeechPrefs>(() => getSpeechPrefs());
@@ -103,25 +126,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sessionIdRef = useRef(`sess_${Date.now()}`);
 
   useEffect(() => {
-    const initial = getTypographyPrefs();
-    setTypographyPrefs(initial);
-    applyTypographyToDocument(initial);
+    const initialTypo = getTypographyPrefs();
+    setTypographyPrefs(initialTypo);
+    applyTypographyToDocument(initialTypo);
+
+    const initialTheme = getThemePref();
+    setTheme(initialTheme);
+    applyThemeToDocument(initialTheme);
   }, []);
 
-  // Global Cmd/Ctrl+K quick word lookup shortcut
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: AppTheme = prev === "dark" ? "light" : "dark";
+      setThemePref(next);
+      return next;
+    });
+  }, []);
+
+  // Global Cmd/Ctrl+K quick word lookup shortcut (available for both logged-in users & guests!)
   useEffect(() => {
-    if (!user || isBarePage) return;
+    if (isBarePage) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setQuickJumpOpen((v) => !v);
       } else if (e.key === "Escape") {
         setQuickJumpOpen(false);
+        setMobileMoreOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [user, isBarePage]);
+  }, [isBarePage]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -169,33 +205,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }
         })
         .catch(() => {});
-      setReady(true);
     } catch {
       setUser(null);
-      if (!isPublic) {
-        authStorage.clearToken();
-        router.replace("/login");
-      } else {
-        setReady(true);
-      }
+      authStorage.clearToken();
+    } finally {
+      setAuthChecked(true);
     }
-  }, [isPublic, router]);
+  }, []);
 
   useEffect(() => {
-    if (isPublic) {
-      setReady(true);
+    setMobileMoreOpen(false);
+    if (isBarePage) {
+      setAuthChecked(true);
       return;
     }
-    setReady(false);
     refreshAuth();
-  }, [isPublic, pathname, refreshAuth]);
+  }, [isBarePage, pathname, refreshAuth]);
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => {});
     authStorage.clearToken();
     setUser(null);
-    router.replace("/login");
-  }, [router]);
+    router.replace("/");
+    toast.info("已退出登录，当前为访客体验模式");
+  }, [router, toast]);
 
   const handleRandomizeAvatar = async () => {
     if (!user) return;
@@ -215,23 +248,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const updateSpeechPref = (patch: Partial<SpeechPrefs>) => {
     const next = setSpeechPrefsLocal(patch);
     setSpeechPrefs(next);
-    vocabApi.savePracticePreferences({ ...next, ...typographyPrefs }).catch(() => {});
+    if (user) {
+      vocabApi.savePracticePreferences({ ...next, ...typographyPrefs }).catch(() => {});
+    }
   };
 
   const updateTypographyPref = (patch: Partial<TypographyPrefs>) => {
     const next = setTypographyPrefsLocal(patch);
     setTypographyPrefs(next);
     applyTypographyToDocument(next);
-    vocabApi.savePracticePreferences({ ...speechPrefs, ...next }).catch(() => {});
+    if (user) {
+      vocabApi.savePracticePreferences({ ...speechPrefs, ...next }).catch(() => {});
+    }
   };
-
-  if (!isPublic && !ready) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-[#fdfdfd]">
-        <p className="text-sm text-[#696a6d]">正在验证登录状态…</p>
-      </div>
-    );
-  }
 
   const navItems = [
     { href: "/", label: "词库", icon: BookOpen, match: (p: string) => p === "/" || p.startsWith("/vocabulary") },
@@ -245,18 +274,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/statistics", label: "统计", icon: BarChart3, match: (p: string) => p.startsWith("/statistics") },
   ];
 
+  // Primary 4 mobile bottom dock items (+ 5th "更多" drawer button)
+  const mobileDockItems = [
+    { href: "/", label: "词库", icon: BookOpen, match: (p: string) => p === "/" || p.startsWith("/vocabulary") },
+    { href: "/etymology", label: "词源", icon: ScrollText, match: (p: string) => p.startsWith("/etymology") },
+    { href: "/practice", label: "听写", icon: PenTool, match: (p: string) => p.startsWith("/practice") },
+    { href: "/search", label: "查词", icon: Search, match: (p: string) => p.startsWith("/search") },
+  ];
+
+  const mobileMoreItems = [
+    { href: "/flashcards", label: "FSRS 智能闪卡", icon: Layers, desc: "间隔记忆复习" },
+    { href: "/ai-memory", label: "AI 情景剧场", icon: Sparkles, desc: "7 大题材微短剧" },
+    { href: "/study-tools/wrong-words", label: "错词本与草稿", icon: Wrench, desc: "筛选与选词再练" },
+    { href: "/study-tools/new-words", label: "我的生词本", icon: BookOpen, desc: "重点收藏词条" },
+    { href: "/my-vocabularies", label: "我的自建词库", icon: FolderHeart, desc: "自定义词单导入" },
+    { href: "/statistics", label: "学习统计看板", icon: BarChart3, desc: "热力图与区间趋势" },
+  ];
+
+  const mobileMoreActive =
+    pathname.startsWith("/flashcards") ||
+    pathname.startsWith("/ai-memory") ||
+    pathname.startsWith("/study-tools") ||
+    pathname.startsWith("/my-vocabularies") ||
+    pathname.startsWith("/statistics");
+
+  const needsAuthWall = !isBarePage && !isGuestAllowed && authChecked && !user;
+
   return (
     <AppContext.Provider
       value={{
         user,
+        authChecked,
+        theme,
+        toggleTheme,
         refreshAuth,
         logout,
         openSettingsModal: () => setSettingsOpen(true),
       }}
     >
-      {!isBarePage && user && (
+      {!isBarePage && (
         <header className="glass-header sticky top-0 z-40">
-          <div className="mx-auto flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 2xl:px-10">
+          <div className="mx-auto flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 2xl:px-10">
             <div className="flex items-center gap-5">
               <Link href="/" className="shrink-0">
                 <BrandLogo />
@@ -283,7 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -299,56 +357,222 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Ctrl K
                 </kbd>
               </button>
+
+              {/* Light / Dark Obsidian Glass Mode Switcher */}
               <button
                 type="button"
-                onClick={() => setSettingsOpen(true)}
-                title="个人偏好、发音设置与更多入口"
-                className="glass-pill flex items-center gap-2 rounded-full py-1 pl-1.5 pr-3"
-              >
-                <div className="h-6 w-6 overflow-hidden rounded-full ring-1 ring-black/10">
-                  <AvatarSvg seed={user.avatar_url} />
-                </div>
-                <span className="hidden max-w-[110px] truncate text-[12px] font-medium text-[#27272a] sm:inline">
-                  {user.phone || user.email}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                title="退出登录"
+                onClick={toggleTheme}
+                title={theme === "dark" ? "切换浅色冰川玻璃" : "切换暗夜黑曜石护眼模式"}
+                aria-label={theme === "dark" ? "切换浅色模式" : "切换深色模式"}
                 className="glass-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-[#52525b] hover:text-[#101113]"
               >
-                <LogOut className="h-4 w-4" />
+                {theme === "dark" ? (
+                  <Sun className="h-4 w-4 text-amber-300" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
               </button>
+
+              {user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    title="个人偏好、字体、主题与发音设置"
+                    className="glass-pill flex items-center gap-2 rounded-full py-1 pl-1.5 pr-2.5 sm:pr-3"
+                  >
+                    <div className="h-6 w-6 overflow-hidden rounded-full ring-1 ring-black/10">
+                      <AvatarSvg seed={user.avatar_url} />
+                    </div>
+                    <span className="hidden max-w-[110px] truncate text-[12px] font-medium text-[#27272a] sm:inline">
+                      {user.phone || user.email}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    title="退出登录"
+                    className="glass-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-[#52525b] hover:text-[#101113]"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    title="字体、主题与发音设置"
+                    className="glass-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-[#52525b] hover:text-[#101113]"
+                  >
+                    <Settings className="h-4 w-4" />
+                  </button>
+                  <Link
+                    href={`/login?next=${encodeURIComponent(pathname)}`}
+                    className="glass-btn-dark inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">访客体验 · 登录同步</span>
+                    <span className="sm:hidden">登录</span>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
-          <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-white/60 px-4 py-1.5 lg:hidden">
-            {navItems.map((item) => {
-              const active = item.match(pathname);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-all ${
-                    active
-                      ? "bg-white/95 text-[#101113] shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
-                      : "text-[#52525b] hover:bg-white/60 hover:text-[#101113]"
-                  }`}
-                >
-                  <Icon className="h-3 w-3" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
         </header>
       )}
 
-      {children}
+      {/* Main Content or Friendly Login Gate for Personal-Only Modules */}
+      <div className={!isBarePage ? "pb-24 lg:pb-0" : ""}>
+        {!isBarePage && !isGuestAllowed && !authChecked ? (
+          <div className="flex min-h-[60vh] items-center justify-center">
+            <p className="text-sm text-[#696a6d]">正在验证登录状态…</p>
+          </div>
+        ) : needsAuthWall ? (
+          <main className="mx-auto flex min-h-[68vh] max-w-lg items-center justify-center px-4 py-12">
+            <div className="glass-panel w-full rounded-[32px] p-8 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0066d6]/12 text-[#0066d6]">
+                <Layers className="h-7 w-7" />
+              </div>
+              <h1 className="mt-4 text-xl font-semibold text-[#101113]">
+                登录后解锁你的云端学习资产
+              </h1>
+              <p className="mt-2 text-xs leading-relaxed text-[#696a6d]">
+                FSRS 智能闪卡记忆曲线、错词本草稿续练、自建词库与 90 天统计热力图需要绑定个人账号，换设备也能无缝同步。
+              </p>
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+                <Link
+                  href={`/login?next=${encodeURIComponent(pathname)}`}
+                  className="glass-btn-dark inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-6 text-xs font-medium text-white"
+                >
+                  <LogIn className="h-4 w-4" /> 邮箱验证码一键登录
+                </Link>
+                <Link
+                  href="/etymology"
+                  className="glass-pill inline-flex h-11 items-center justify-center rounded-full px-5 text-xs font-medium text-[#101113]"
+                >
+                  继续访客逛词源与听写
+                </Link>
+              </div>
+            </div>
+          </main>
+        ) : (
+          children
+        )}
+      </div>
 
-      {/* Avatar, Pronunciation & Typography Settings Modal */}
-      {settingsOpen && user && (
+      {/* Mobile Floating Apple Liquid Glass Bottom Tab Dock (< lg) */}
+      {!isBarePage && (
+        <nav
+          aria-label="移动端底部导航"
+          className="glass-mobile-dock fixed bottom-3 left-3 right-3 z-40 grid grid-cols-5 items-center rounded-[26px] px-1.5 py-1.5 lg:hidden"
+        >
+          {mobileDockItems.map((item) => {
+            const active = item.match(pathname);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[10px] font-medium transition ${
+                  active
+                    ? "bg-[#0066d6]/12 text-[#0066d6]"
+                    : "text-[#696a6d] hover:text-[#101113]"
+                }`}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen((v) => !v)}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[10px] font-medium transition ${
+              mobileMoreOpen || mobileMoreActive
+                ? "bg-[#0066d6]/12 text-[#0066d6]"
+                : "text-[#696a6d] hover:text-[#101113]"
+            }`}
+          >
+            <Grid2x2 className="h-[18px] w-[18px]" />
+            <span>更多</span>
+          </button>
+        </nav>
+      )}
+
+      {/* Mobile "More" Apple Liquid Glass Bottom Sheet */}
+      {!isBarePage && mobileMoreOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            className="glass-popover animate-glass-pop w-full max-w-md rounded-[30px] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-[#101113]">更多学习模块与偏好</p>
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen(false)}
+                className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full"
+                aria-label="关闭"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="mt-3.5 grid grid-cols-2 gap-2">
+              {mobileMoreItems.map((it) => {
+                const Icon = it.icon;
+                return (
+                  <Link
+                    key={it.href}
+                    href={it.href}
+                    onClick={() => setMobileMoreOpen(false)}
+                    className="glass-subcard flex items-start gap-2.5 rounded-2xl p-3 transition hover:bg-white/80"
+                  >
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0066d6]" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[#101113]">{it.label}</p>
+                      <p className="truncate text-[10px] text-[#8e8e93]">{it.desc}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="mt-3.5 flex items-center gap-2 border-t border-black/[0.06] pt-3">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="glass-pill flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[#101113]"
+              >
+                {theme === "dark" ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5 text-amber-400" /> 切回浅色玻璃
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5" /> 暗夜护眼模式
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMoreOpen(false);
+                  setSettingsOpen(true);
+                }}
+                className="glass-pill flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[#101113]"
+              >
+                <Type className="h-3.5 w-3.5 text-[#0066d6]" /> 字体与发音
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Avatar, Theme, Pronunciation & Typography Settings Modal (works for Guests too!) */}
+      {settingsOpen && (
         <div
           className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md"
           onClick={() => setSettingsOpen(false)}
@@ -365,29 +589,82 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <X className="h-4 w-4" />
             </button>
-            <h2 className="text-lg font-semibold text-[#101113]">个人资料、字体与发音设置</h2>
+            <h2 className="text-lg font-semibold text-[#101113]">外观主题、字体与发音设置</h2>
 
-            <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-[#f5f5f7] p-4">
-              <div className="flex items-center gap-3">
-                <div className="h-14 w-14 overflow-hidden rounded-full ring-2 ring-white shadow-xs">
-                  <AvatarSvg seed={user.avatar_url} />
+            {user ? (
+              <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-[#f5f5f7] p-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-14 w-14 overflow-hidden rounded-full ring-2 ring-white shadow-xs">
+                    <AvatarSvg seed={user.avatar_url} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#101113]">{user.phone || user.email}</p>
+                    <p className="font-mono text-[11px] text-[#696a6d]">{user.avatar_url.slice(0, 14)}…</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-[#101113]">{user.phone || user.email}</p>
-                  <p className="font-mono text-[11px] text-[#696a6d]">{user.avatar_url.slice(0, 14)}…</p>
-                </div>
+                <button
+                  type="button"
+                  disabled={savingAvatar}
+                  onClick={handleRandomizeAvatar}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  <Dices className="h-3.5 w-3.5" /> 换一个头像
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={savingAvatar}
-                onClick={handleRandomizeAvatar}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                <Dices className="h-3.5 w-3.5" /> 换一个头像
-              </button>
-            </div>
+            ) : (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f5f5f7] p-4 text-xs">
+                <div>
+                  <p className="font-semibold text-[#101113]">当前为访客体验模式</p>
+                  <p className="mt-0.5 text-[11px] text-[#696a6d]">
+                    主题、字体与发音偏好将保存在本机；登录后可跨设备云端同步进度。
+                  </p>
+                </div>
+                <Link
+                  href="/login"
+                  onClick={() => setSettingsOpen(false)}
+                  className="glass-btn-dark inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium text-white"
+                >
+                  立即登录
+                </Link>
+              </div>
+            )}
 
             <div className="mt-5 space-y-4">
+              {/* Theme Switcher */}
+              <div>
+                <label className="text-xs font-medium text-[#52525b]">界面外观主题</label>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme("light");
+                      setThemePref("light");
+                    }}
+                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition ${
+                      theme === "light"
+                        ? "bg-[#1d1d1f] text-white"
+                        : "bg-[#f4f4f5] text-[#52525b] hover:bg-[#e4e4e7]"
+                    }`}
+                  >
+                    <Sun className="h-3.5 w-3.5" /> 浅色冰川玻璃
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme("dark");
+                      setThemePref("dark");
+                    }}
+                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition ${
+                      theme === "dark"
+                        ? "bg-[#1d1d1f] text-white"
+                        : "bg-[#f4f4f5] text-[#52525b] hover:bg-[#e4e4e7]"
+                    }`}
+                  >
+                    <Moon className="h-3.5 w-3.5" /> 暗夜黑曜石夜背
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-[#52525b]">发音口音</label>
@@ -533,7 +810,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           </span>
                           <span
                             className={`mt-0.5 text-[10px] ${
-                              active ? "text-white/75" : "text-[#8e8e93]"
+                              active ? "opacity-75" : "text-[#8e8e93]"
                             }`}
                           >
                             {opt.tag}
@@ -568,7 +845,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           </span>
                           <span
                             className={`mt-0.5 text-[10px] ${
-                              active ? "text-white/75" : "text-[#8e8e93]"
+                              active ? "opacity-75" : "text-[#8e8e93]"
                             }`}
                           >
                             {opt.tag}
@@ -582,7 +859,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <div className="space-y-2 border-t border-black/[0.06] pt-3 text-xs">
                 <p className="text-[11px] font-medium text-[#8e8e93]">更多工具与管理</p>
-                <div className={`grid gap-1.5 ${user.role === "admin" ? "grid-cols-3" : "grid-cols-2"}`}>
+                <div className={`grid gap-1.5 ${user?.role === "admin" ? "grid-cols-3" : "grid-cols-2"}`}>
                   <Link
                     href="/ai-memory"
                     onClick={() => setSettingsOpen(false)}
@@ -597,7 +874,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     <Command className="h-3.5 w-3.5 text-[#0066d6]" /> 快捷查词
                   </Link>
-                  {user.role === "admin" && (
+                  {user?.role === "admin" && (
                     <Link
                       href="/admin"
                       onClick={() => setSettingsOpen(false)}
@@ -623,7 +900,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Global Spotlight Quick Search Modal (Ctrl/Cmd + K) */}
-      {quickJumpOpen && user && (
+      {quickJumpOpen && (
         <div
           className="fixed inset-0 z-[210] flex items-start justify-center bg-slate-900/35 px-4 pt-[16vh] backdrop-blur-md"
           onClick={() => setQuickJumpOpen(false)}

@@ -39,6 +39,7 @@ import {
   resolveDraftResumeIndex,
 } from "@/lib/dictation-grader";
 import { useToast } from "@/components/ToastProvider";
+import { useApp } from "@/components/AppShell";
 import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
@@ -122,6 +123,7 @@ function PracticeInner() {
   const initialSource = (searchParams.get("source") || "public").trim();
   const initialVocab = searchParams.get("vocab") || "cet4-core";
   const toast = useToast();
+  const { user } = useApp();
 
   // Catalog & history
   const [books, setBooks] = useState<any[]>([]);
@@ -391,14 +393,18 @@ function PracticeInner() {
         return;
       }
       const safeStart = Math.max(0, Math.min(params.list.length - 1, params.startIndex || 0));
-      const sRes = await practiceApi.start(params.vocabTag, useMode, params.list.length, {
-        chapter_index: params.chapterMeta?.chapterIndex ?? null,
-        chapter_size: params.chapterMeta?.chapterSize ?? null,
-        batch_key: params.chapterMeta?.batchKey ?? null,
-      });
+      let nextSessionId = `guest_${Date.now()}`;
+      if (user) {
+        const sRes = await practiceApi.start(params.vocabTag, useMode, params.list.length, {
+          chapter_index: params.chapterMeta?.chapterIndex ?? null,
+          chapter_size: params.chapterMeta?.chapterSize ?? null,
+          batch_key: params.chapterMeta?.batchKey ?? null,
+        });
+        nextSessionId = sRes.data.id;
+      }
 
       if (params.overrideMode) setMode(params.overrideMode);
-      setSessionId(sRes.data.id);
+      setSessionId(nextSessionId);
       setSessionLabel(params.label);
       setActiveChapterMeta(params.chapterMeta || null);
       setIsErrorDraftSession(Boolean(params.isErrorDraft));
@@ -416,7 +422,7 @@ function PracticeInner() {
       setStartedAt(Date.now());
       setWordStartedAt(Date.now());
     },
-    [mode, stopAudioLoop, toast]
+    [mode, stopAudioLoop, toast, user]
   );
 
   // Resume an active wrong-words draft
@@ -635,10 +641,12 @@ function PracticeInner() {
       };
 
       let reportOk = true;
-      try {
-        await practiceApi.submit(payload);
-      } catch {
-        reportOk = false;
+      if (user && !sessionId.startsWith("guest_")) {
+        try {
+          await practiceApi.submit(payload);
+        } catch {
+          reportOk = false;
+        }
       }
 
       setReviewItems((prev) => [
@@ -655,7 +663,7 @@ function PracticeInner() {
         },
       ]);
 
-      if (!ok && current.id < 900000) {
+      if (!ok && current.id < 900000 && user) {
         toast.info(`已自动加入错词本：${current.word}`);
       }
     },
@@ -669,6 +677,7 @@ function PracticeInner() {
       sessionId,
       stopAudioLoop,
       toast,
+      user,
       wordStartedAt,
       wrongCount,
     ]
@@ -699,8 +708,8 @@ function PracticeInner() {
   const handleNext = useCallback(async () => {
     stopAudioLoop();
     if (index + 1 >= words.length) {
-      await flushFailedSubmissions();
-      if (sessionId) {
+      if (user && sessionId && !sessionId.startsWith("guest_")) {
+        await flushFailedSubmissions();
         await practiceApi
           .complete({
             session_id: sessionId,
@@ -714,9 +723,11 @@ function PracticeInner() {
           .catch(() => {});
       }
       setDone(true);
-      loadMeta();
-      if (activeChapterMeta) {
-        loadChapters(activeChapterMeta.vocabId, activeChapterMeta.chapterSize);
+      if (user) {
+        loadMeta();
+        if (activeChapterMeta) {
+          loadChapters(activeChapterMeta.vocabId, activeChapterMeta.chapterSize);
+        }
       }
       return;
     }
@@ -738,6 +749,7 @@ function PracticeInner() {
     sessionId,
     startedAt,
     stopAudioLoop,
+    user,
     words.length,
     wrongCount,
   ]);
@@ -1194,6 +1206,21 @@ function PracticeInner() {
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Guest Experience Banner */}
+        {!user && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-[#0066d6]/25 bg-[#0066d6]/[0.07] px-4 py-2.5 text-xs text-[#0055b8]">
+            <span>
+              访客体验模式：可免登录畅玩全部 24 本词库章节听写与 4 大模式；登录后自动云端保存续学进度与错词本。
+            </span>
+            <Link
+              href="/login?next=/practice"
+              className="shrink-0 rounded-full bg-[#1d1d1f] px-3.5 py-1 text-[11px] font-medium text-white"
+            >
+              登录同步进度
+            </Link>
           </div>
         )}
 

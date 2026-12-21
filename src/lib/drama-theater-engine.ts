@@ -144,6 +144,7 @@ export interface DramaSceneInput {
   example_cn?: string;
   genre?: string;
   forceRefresh?: boolean;
+  allowLlm?: boolean;
 }
 
 export interface BatchStoryWordInput {
@@ -1176,7 +1177,9 @@ export async function generateDramaScene(input: DramaSceneInput): Promise<DramaS
       .slice(0, 26) || meaning.slice(0, 26);
 
   const aiCfg = resolveAiConfig(db);
-  const canCallLlm = Boolean(aiCfg.baseUrl && aiCfg.apiKey && aiCfg.model);
+  const canCallLlm = Boolean(
+    input.allowLlm !== false && aiCfg.baseUrl && aiCfg.apiKey && aiCfg.model
+  );
 
   if (canCallLlm) {
     try {

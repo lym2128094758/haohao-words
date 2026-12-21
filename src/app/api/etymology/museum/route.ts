@@ -37,23 +37,17 @@ function seededPick<T>(arr: T[], count: number, seed: number): T[] {
 export async function GET(req: NextRequest) {
   const db = readDb();
   const user = getAuthUser(req, db);
-  if (!user) {
-    return NextResponse.json(
-      { success: false, error: { code: "INVALID_TOKEN", message: "未登录或登录已过期" } },
-      { status: 401 }
-    );
-  }
 
   const sp = req.nextUrl.searchParams;
   const selectedBook = (sp.get("book") || "auto").trim();
   const seedParam = Number(sp.get("seed") || 0);
   const nowDaySeed = Math.floor(Date.now() / 86400_000);
-  const pickSeed = Number.isFinite(seedParam) && seedParam > 0 ? seedParam : nowDaySeed * 31 + user.id;
+  const pickSeed = Number.isFinite(seedParam) && seedParam > 0 ? seedParam : nowDaySeed * 31 + (user?.id || 7);
 
-  const uidStr = String(user.id);
-  const bookmarks = db.etymologyBookmarks?.[uidStr] || [];
+  const uidStr = user ? String(user.id) : "";
+  const bookmarks = uidStr ? db.etymologyBookmarks?.[uidStr] || [] : [];
   const bookmarkedSet = new Set(bookmarks.map((b) => b.word.toLowerCase()));
-  const newWordIds = db.newWords[uidStr] || [];
+  const newWordIds = uidStr ? db.newWords[uidStr] || [] : [];
   const newWordSet = new Set<number>(newWordIds);
 
   const daily = getDailyEtymologyWord(new Date());

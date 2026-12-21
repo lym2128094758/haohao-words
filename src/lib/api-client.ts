@@ -106,7 +106,9 @@ export async function apiRequest<T = any>(endpoint: string, opts: RequestOpts = 
       throw new LoginRequestError(errMsg, res.status, errCode);
     }
     if (res.status === 401 || errCode === "INVALID_TOKEN") {
-      if (!sessionCheck) {
+      // Only force-redirect to /login when an existing logged-in session actually expired;
+      // unauthenticated guests browsing preview pages should never be yanked away by optional background fetches.
+      if (!sessionCheck && authStorage.isLoggedIn()) {
         authStorage.handleAuthExpired();
       }
       throw new AuthenticationError(errCode, endpoint, res.status);

@@ -60,7 +60,12 @@ export default function LoginPage() {
       authStorage.setUserPhone(res.data.user.email || res.data.user.phone || "");
       await authApi.getProfile({ preserveAuthOnError: true });
       toast.success("登录成功，欢迎回来");
-      router.replace("/");
+      const rawNext =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next") || ""
+          : "";
+      const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+      router.replace(safeNext);
     } catch (e: any) {
       setErrorMsg(e?.message || "验证失败，请检查验证码后重试");
     } finally {
@@ -174,12 +179,12 @@ export default function LoginPage() {
             {loading ? "正在处理…" : otpSent ? "验证并登录" : "发送邮箱验证码"}
           </button>
 
-          <div className="mt-5 text-center">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-center">
             <Link
-              href="/vocabulary-preview"
+              href="/"
               className="text-xs font-medium text-[#0066d6] underline-offset-4 hover:underline"
             >
-              先免登录预览 24 本公共词库 →
+              免登录直接体验（词库 · 词源 · 查词 · 听写）→
             </Link>
           </div>
 

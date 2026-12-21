@@ -21,9 +21,14 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('haohao_app_theme_v1');if(t==='dark'){document.documentElement.dataset.theme='dark';document.documentElement.classList.add('dark');}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <ToastProvider>
           <AppShell>{children}</AppShell>
