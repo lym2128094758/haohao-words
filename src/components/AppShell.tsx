@@ -314,12 +314,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       {!isBarePage && (
         <header className="glass-header sticky top-0 z-40">
-          <div className="mx-auto flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 2xl:px-10">
-            <div className="flex items-center gap-5">
+          <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 2xl:px-10">
+            <div className="flex min-w-0 items-center gap-3 xl:gap-4">
               <Link href="/" className="shrink-0">
                 <BrandLogo />
               </Link>
-              <nav className="hidden items-center gap-0.5 rounded-full bg-black/[0.04] p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] lg:flex">
+              <nav className="no-scrollbar hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-black/[0.04] p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] lg:flex">
                 {navItems.map((item) => {
                   const active = item.match(pathname);
                   const Icon = item.icon;
@@ -327,7 +327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all xl:px-3 xl:text-[13px] ${
+                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[12px] font-medium transition-all xl:gap-1.5 xl:px-2.5 xl:text-[12.5px] 2xl:px-3 2xl:text-[13px] ${
                         active
                           ? "bg-white/95 text-[#101113] shadow-[0_2px_10px_rgba(15,23,42,0.09),inset_0_1px_0_rgba(255,255,255,1)]"
                           : "text-[#52525b] hover:bg-white/55 hover:text-[#101113]"
@@ -349,10 +349,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setQuickJumpOpen(true);
                 }}
                 title="快捷键 Ctrl+K 极速查词"
-                className="glass-pill hidden h-8 items-center gap-1.5 rounded-full px-3 text-xs text-[#6e6e73] hover:text-[#101113] sm:inline-flex"
+                className="glass-pill hidden h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-[#6e6e73] hover:text-[#101113] sm:inline-flex"
               >
                 <Search className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">快查</span>
+                <span className="hidden 2xl:inline">快查</span>
                 <kbd className="rounded bg-black/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#52525b]">
                   Ctrl K
                 </kbd>
@@ -379,12 +379,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => setSettingsOpen(true)}
                     title="个人偏好、字体、主题与发音设置"
-                    className="glass-pill flex items-center gap-2 rounded-full py-1 pl-1.5 pr-2.5 sm:pr-3"
+                    className="glass-pill flex items-center gap-2 rounded-full py-1 pl-1.5 pr-1.5 xl:pr-3"
                   >
                     <div className="h-6 w-6 overflow-hidden rounded-full ring-1 ring-black/10">
                       <AvatarSvg seed={user.avatar_url} />
                     </div>
-                    <span className="hidden max-w-[110px] truncate text-[12px] font-medium text-[#27272a] sm:inline">
+                    <span className="hidden max-w-[96px] truncate text-[12px] font-medium text-[#27272a] xl:inline 2xl:max-w-[120px]">
                       {user.phone || user.email}
                     </span>
                   </button>
