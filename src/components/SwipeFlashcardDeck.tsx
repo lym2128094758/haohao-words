@@ -30,7 +30,8 @@ import {
 } from "lucide-react";
 import { flashcardsApi, personalVocabApi, studyToolsApi } from "@/lib/api-client";
 import { formatWordMeaning } from "@/lib/format";
-import { speakWord } from "@/lib/speech";
+import { preloadWordAudio, speakWord } from "@/lib/speech";
+import { recordLocalStudyIncrement } from "@/lib/daily-goal";
 import { useToast } from "./ToastProvider";
 import { QuickCardWord, WordAiMemoryPanel } from "./WordAiMemoryPanel";
 import { HandwritingModal } from "./HandwritingModal";
@@ -332,15 +333,17 @@ export function SwipeFlashcardDeck({
   const nextCard1 = queue[1] || null;
   const nextCard2 = queue[2] || null;
 
-  // Reset response timer & auto-play audio in audio mode (or when auto_play_audio enabled)
+  // Reset response timer, preload next card audio (word + example), & auto-play audio in audio mode
   useEffect(() => {
     if (!activeCard) return;
     cardShownAtRef.current = Date.now();
     pendingEventIdRef.current = null;
+    if (nextCard1?.word) preloadWordAudio(nextCard1.word);
+    if (nextCard1?.example) preloadWordAudio(nextCard1.example);
     if (mode === "audio") {
       speakWord(activeCard.word);
     }
-  }, [activeCard?.card_id, mode]);
+  }, [activeCard?.card_id, mode, nextCard1?.word, nextCard1?.example]);
 
   // Auto-play audio on flip if setting enabled
   useEffect(() => {
@@ -466,6 +469,7 @@ export function SwipeFlashcardDeck({
           hintAssisted: prev.hintAssisted + (snapshotHint > 0 ? 1 : 0),
         }));
 
+        recordLocalStudyIncrement("word", 1);
         setCompletedCount((c) => c + 1);
         setQueue((prev) => prev.slice(1));
         setIsFlipped(false);

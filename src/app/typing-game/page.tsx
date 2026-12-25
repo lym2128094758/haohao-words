@@ -20,6 +20,7 @@ import {
 import { playFeedbackTone } from "@/lib/dictation-grader";
 import { speakWord } from "@/lib/speech";
 import { vocabApi } from "@/lib/api-client";
+import { recordLocalStudyIncrement } from "@/lib/daily-goal";
 import { GlassSelect } from "@/components/GlassSelect";
 
 type ArenaTab = "squid" | "benchmark";
@@ -478,6 +479,7 @@ export default function TypingGamePage() {
 
         // Completed current word!
         if (nextTyped.length >= currentWord.word.length) {
+          recordLocalStudyIncrement("word", 1);
           if (speakOnComplete) {
             speakWord(currentWord.word, { accent: "en-US", rate: 1.05 });
           } else if (soundOn) {

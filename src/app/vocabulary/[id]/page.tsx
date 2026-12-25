@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Headphones,
   LayoutGrid,
   LayoutList,
   PanelLeftClose,
@@ -39,6 +40,8 @@ import { RichMarkdown } from "@/components/RichMarkdown";
 import { GlassCollectionPicker, GlassSelect } from "@/components/GlassSelect";
 import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 import { HandwritingModal } from "@/components/HandwritingModal";
+import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
+import { recordLocalStudyIncrement } from "@/lib/daily-goal";
 import {
   FlashcardItem,
   FsrsUserSettings,
@@ -117,6 +120,7 @@ function VocabularyDetailInner() {
     "basic_memory"
   );
   const [handwritingOpen, setHandwritingOpen] = useState(false);
+  const [walkmanOpen, setWalkmanOpen] = useState(false);
 
   const [sort, setSort] = useState<SortMode>("default");
   const [layout, setLayout] = useState<LayoutMode>("list");
@@ -368,7 +372,12 @@ function VocabularyDetailInner() {
   const handleBatchStatus = async (status: "unlearned" | "learning" | "mastered") => {
     if (!words.length) return;
     const ids = words.map((w) => w.id);
+    const newlyMastered =
+      status === "mastered" ? words.filter((w) => w.status !== "mastered").length : 0;
     await vocabApi.updateWordsStatusBatch(ids, status);
+    if (newlyMastered > 0) {
+      recordLocalStudyIncrement("word", newlyMastered);
+    }
     toast.success(`已将本页 ${ids.length} 个单词批量标记为「${STATUS_LABELS[status].text}」`);
     await loadPage();
   };
@@ -408,6 +417,9 @@ function VocabularyDetailInner() {
       const prevWord = words.find((w) => w.id === wordId);
       const prevStatus = prevWord?.status || "unlearned";
       await vocabApi.updateWordStatus(wordId, status);
+      if (status === "mastered" && prevStatus !== "mastered") {
+        recordLocalStudyIncrement("word", 1);
+      }
       setWords((prev) => prev.map((w) => (w.id === wordId ? { ...w, status } : w)));
       if (stats && prevStatus !== status) {
         const next = { ...stats };
@@ -840,6 +852,55 @@ function VocabularyDetailInner() {
               {hideMeaning ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{hideMeaning ? "显释义" : "隐释义"}</span>
             </button>
+
+            {words.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoPlaying(false);
+                    setWalkmanOpen(true);
+                  }}
+                  title="打开本页随身听（单词 + 真人例句连播 + 锁屏线控）"
+                  className="glass-pill-blue inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#1759a8]"
+                >
+                  <Headphones className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">随身听</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const unmastered = words.filter((w) => w.status !== "mastered");
+                    if (!unmastered.length) {
+                      toast.info("本页单词已全部掌握，可以翻下一页继续！");
+                      return;
+                    }
+                    try {
+                      sessionStorage.setItem(
+                        "haohao_practice_custom_words_handoff",
+                        JSON.stringify({
+                          label: `${book?.name || "当前词库"} · 第 ${page} 页未掌握（${unmastered.length} 词）`,
+                          words: unmastered.map((w) => ({
+                            id: w.id,
+                            word: w.word,
+                            phonetic: w.phonetic || "",
+                            meaning: w.meaning || "",
+                            example: w.example || "",
+                            example_cn: w.example_cn || "",
+                          })),
+                        })
+                      );
+                    } catch {}
+                    router.push("/practice?source=handoff");
+                  }}
+                  title="只把本页尚未掌握的单词一键送去听写"
+                  className="glass-pill inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#101113]"
+                >
+                  <PenTool className="h-3.5 w-3.5 text-[#0066d6]" />
+                  <span className="hidden xl:inline">练本页未掌握</span>
+                </button>
+              </>
+            )}
 
             {autoPlaying && (
               <button
@@ -1727,6 +1788,14 @@ function VocabularyDetailInner() {
         phonetic={selectedWord?.phonetic}
         meaning={selectedWord?.meaning}
         onClose={() => setHandwritingOpen(false)}
+      />
+
+      {/* Floating Walkman Player (Words + Neural Example Sentences + MediaSession) */}
+      <AudioWalkmanPlayer
+        open={walkmanOpen}
+        title={`${book?.name || "词库"} · 第 ${page} 页`}
+        words={words}
+        onClose={() => setWalkmanOpen(false)}
       />
     </main>
   );
