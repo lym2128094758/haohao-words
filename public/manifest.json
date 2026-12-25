@@ -1,9 +1,17 @@
 {
   "name": "好好记单词",
   "short_name": "好好记单词",
-  "description": "英语全大纲词库学习、听写默写、生词错词本与 AI 多风格助记",
+  "description": "词源博物馆、FSRS 智能闪卡、AI 情景剧场、外刊提取生词与全能听写工作台",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fdfdfd",
-  "theme_color": "#1d1d1f"
+  "background_color": "#eef3fb",
+  "theme_color": "#101113",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

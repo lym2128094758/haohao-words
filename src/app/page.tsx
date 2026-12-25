@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  FileText,
   Headphones,
   Layers,
   PlayCircle,
@@ -141,6 +142,12 @@ export default function HomePage() {
                 >
                   章节听写
                   <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/reader"
+                  className="glass-pill-blue inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#1759a8]"
+                >
+                  <FileText className="h-3.5 w-3.5" /> 外刊提生词
                 </Link>
               </div>
             )}

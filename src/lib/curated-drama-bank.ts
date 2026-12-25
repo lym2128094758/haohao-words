@@ -427,6 +427,234 @@ const CURATED_DRAMA_BANK: Record<string, Partial<Record<DramaGenreId, CuratedDra
       memory_anchor: "Serendip（锡兰古名）+ -ity = 像锡兰三王子一样不经意撞见好运 serendipity。",
     },
   },
+
+  abandon: {
+    campus_life: {
+      title: "《放弃还是死磕 · abandon》",
+      setting: "图书馆十一点闭馆前最后十分钟，窗外秋雨敲打玻璃",
+      lines: [
+        {
+          speaker: "研友阿杰",
+          role_tag: "研友",
+          stage_dir: "合上红宝书长叹一口气",
+          text: "「每年背单词书，为什么百分之九十的人背完第一页的第一个词就想放弃了？」",
+        },
+        {
+          speaker: "上岸学姐",
+          role_tag: "学姐",
+          stage_dir: "笑着把热美式推过来",
+          text: "「因为你们总把第一页第一个词当成坏兆头！真题里它常用来表示『在暴风雨前果断放弃旧计划』——」",
+          en_line: "They had to abandon the expedition temporarily when the sudden blizzard struck the valley.",
+        },
+        {
+          speaker: "上岸学姐",
+          role_tag: "学姐",
+          stage_dir: "用荧光笔圈出空位",
+          text: "「来，把所有单词书开篇第一词『放弃』填进去，跨过它你就赢过一半人了！」",
+          is_challenge: true,
+        },
+      ],
+      challenge_prompt: "补全句中意为「放弃 / 中止」的开篇高频词：",
+      sentence_with_blank:
+        "They had to ______ the expedition temporarily when the sudden blizzard struck the valley.",
+      success_reaction: {
+        speaker: "上岸学姐",
+        role_tag: "学姐",
+        text: "「abandon 拿下！今天别再止步于 A 字母啦，直接冲到 Z！」",
+      },
+      memory_anchor: "所有英语词书的「开篇第一词」：abandon（彻底放弃/中止）。",
+    },
+  },
+
+  ambiguous: {
+    palace_drama: {
+      title: "《模棱两可的御批 · ambiguous》",
+      setting: "军机处烛火摇曳，一封朱批折子写得玄机重重",
+      lines: [
+        {
+          speaker: "军机大臣",
+          role_tag: "大臣",
+          stage_dir: "捧着朱批眉头紧锁",
+          text: "「皇上这句批示两头都能讲得通，既像嘉奖又像敲打，实在太过模棱两可！」",
+        },
+        {
+          speaker: "谋士",
+          role_tag: "谋士",
+          stage_dir: "轻摇折扇压低声音",
+          text: "「大人，洋人谈判签契约最忌讳这种一语双关的措辞，外交照会里常这么写——」",
+          en_line: "The treaty was deliberately left ambiguous so both sides could claim victory back home.",
+        },
+        {
+          speaker: "军机大臣",
+          role_tag: "大臣",
+          stage_dir: "指着译文空白处",
+          text: "「那个源自拉丁语『朝两边走』、形容『含糊有歧义』的词，快替本官补全！」",
+          is_challenge: true,
+        },
+      ],
+      challenge_prompt: "补全句中表示「模棱两可的 / 有歧义的」高级形容词：",
+      sentence_with_blank:
+        "The treaty was deliberately left ______ so both sides could claim victory back home.",
+      success_reaction: {
+        speaker: "谋士",
+        role_tag: "谋士",
+        text: "「正是 ambiguous！ambi-（两边）+ agere（走），两头都能解释，妙极！」",
+      },
+      memory_anchor: "ambi-（两边）+ agere（走）= 两边都能说得通的 ambiguous（模棱两可的）。",
+    },
+  },
+
+  mitigate: {
+    workplace_drama: {
+      title: "《发版前夜止损会 · mitigate》",
+      setting: "周四晚九点 · 应急作战室，大屏监控曲线剧烈波动",
+      lines: [
+        {
+          speaker: "SRE 负责人",
+          role_tag: "运维",
+          stage_dir: "手指飞快切换灰度开关",
+          text: "「峰值流量翻了三倍，现在最关键的是立刻启动限流降级，把线上故障风险压到最低！」",
+        },
+        {
+          speaker: "架构师",
+          role_tag: "架构师",
+          stage_dir: "在复盘文档敲下一行英文结论",
+          text: "「给海外团队的事故简报里，表达『缓和/减轻风险』最地道的动词就是它——」",
+          en_line: "Automatic rate limiting helped mitigate the risk of a full service outage during peak hours.",
+        },
+        {
+          speaker: "SRE 负责人",
+          role_tag: "运维",
+          stage_dir: "看向大屏空白槽",
+          text: "「发全员邮件前确认一次：『减轻风险（_____ the risk）』该用哪个正式动词？」",
+          is_challenge: true,
+        },
+      ],
+      challenge_prompt: "补全职场与外刊高频搭配「减轻风险（_____ the risk）」：",
+      sentence_with_blank:
+        "Automatic rate limiting helped ______ the risk of a full service outage during peak hours.",
+      success_reaction: {
+        speaker: "架构师",
+        role_tag: "架构师",
+        text: "「mitigate the risk！曲线已经平稳回落，今晚全员安全下班！」",
+      },
+      memory_anchor: "拉丁语 mitis（温和）→ mitigate（让锋芒变温和 → 减轻风险/损失）。",
+    },
+  },
+
+  ubiquitous: {
+    sci_fi_magic: {
+      title: "《无处不在的纳米尘 · ubiquitous》",
+      setting: "2099 年新东京轨道城 · 空气中浮动的微光传感器实时织出全息街道",
+      lines: [
+        {
+          speaker: "领航员",
+          role_tag: "领航员",
+          stage_dir: "伸手拂过空中微弱的蓝光",
+          text: "「从咖啡杯到星舰舱壁，现在的微型 AI 传感芯片简直无处不在！」",
+        },
+        {
+          speaker: "舰载 AI",
+          role_tag: "AI",
+          stage_dir: "投射百年科技史对比图",
+          text: "「一百年以前，人类曾用这个拉丁词形容智能手机；如今它属于整个星港——」",
+          en_line: "Once a luxury for research labs, smart sensors have become ubiquitous in everyday urban life.",
+        },
+        {
+          speaker: "领航员",
+          role_tag: "领航员",
+          stage_dir: "点亮全息答题环",
+          text: "「选出意为『无处不在的 / 随处可见的』高频学术词，解锁星港档案！」",
+          is_challenge: true,
+        },
+      ],
+      challenge_prompt: "补全句中意为「无处不在的」雅思/外刊王牌形容词：",
+      sentence_with_blank:
+        "Once a luxury for research labs, smart sensors have become ______ in everyday urban life.",
+      success_reaction: {
+        speaker: "舰载 AI",
+        role_tag: "AI",
+        text: "「ubiquitous 校验通过！记住拉丁语 ubique（处处），写作立刻高级一个档次。」",
+      },
+      memory_anchor: "ubique（到处）→ ubiquitous（像二维码和 Wi-Fi 一样无处不在的）。",
+    },
+  },
+
+  nemesis: {
+    kids_fantasy: {
+      title: "《傲慢巨龙的克星 · nemesis》",
+      setting: "云雾缭绕的奥林匹斯山顶，天平女神手持长剑静静注视着狂妄的红龙",
+      lines: [
+        {
+          speaker: "猫头鹰教授",
+          role_tag: "导师",
+          stage_dir: "翻开烫金希腊神话绘本",
+          text: "「小旅人，记住哦：这位女神并不是邪恶反派，她专门惩罚那些狂妄自大、不可一世的家伙！」",
+        },
+        {
+          speaker: "小狐狸帕克",
+          role_tag: "伙伴",
+          stage_dir: "指着插画下的英文注解",
+          text: "「哇！所以后来人们把『宿命克星 / 难缠的死对头』都用她的名字来称呼——」",
+          en_line: "For three seasons, the agile young challenger remained the defending champion's fiercest nemesis.",
+        },
+        {
+          speaker: "猫头鹰教授",
+          role_tag: "导师",
+          stage_dir: "挥动羽杖隐藏了关键词",
+          text: "「快选出这位代表『天谴 / 宿命克星』的希腊女神之名！」",
+          is_challenge: true,
+        },
+      ],
+      challenge_prompt: "补全句中意为「宿命克星 / 死对头」的希腊神话词：",
+      sentence_with_blank:
+        "For three seasons, the agile young challenger remained the defending champion's fiercest ______.",
+      success_reaction: {
+        speaker: "小狐狸帕克",
+        role_tag: "伙伴",
+        text: "「就是 nemesis！保持谦逊，才不会招来正义女神的制裁哟！」",
+      },
+      memory_anchor: "希腊正义与天谴女神 Nemesis → 现代引申为「宿命克星 / 劲敌」。",
+    },
+  },
+
+  quarantine: {
+    ancient_travel: {
+      title: "《威尼斯四十日泊船令 · quarantine》",
+      setting: "14 世纪威尼斯泻湖港口 · 远洋香料商船在灯塔外静静下锚",
+      lines: [
+        {
+          speaker: "港口执政官",
+          role_tag: "执政官",
+          stage_dir: "展开盖着蜡印的港务法令",
+          text: "「远道而来的船长，凡遇黑死病流行季，所有进港货船必须在锚地停留满四十日方准登岸！」",
+        },
+        {
+          speaker: "大副",
+          role_tag: "船员",
+          stage_dir: "数着航海日志上的天数",
+          text: "「威尼斯方言把『四十天』叫 quaranta giorni，后世英语里的隔离观察一词便是这么来的——」",
+          en_line: "Incoming vessels had to stay in quarantine for forty days before unloading silk and spices.",
+        },
+        {
+          speaker: "港口执政官",
+          role_tag: "执政官",
+          stage_dir: "在通关羊皮纸留下一空",
+          text: "「补全这个源自『四十』、意为『隔离检疫』的词，即可领取港口补给！」",
+          is_challenge: true,
+        },
+      ],
+      challenge_prompt: "补全句中意为「隔离 / 检疫期」的经典词源词：",
+      sentence_with_blank:
+        "Incoming vessels had to stay in ______ for forty days before unloading silk and spices.",
+      success_reaction: {
+        speaker: "港口执政官",
+        role_tag: "执政官",
+        text: "「quarantine 无误！记住 quaranta（四十天），拼写再也不怕漏字母！」",
+      },
+      memory_anchor: "威尼斯方言 quaranta（40 天）→ quarantine（四十天停泊观察 → 现代隔离）。",
+    },
+  },
 };
 
 export function findCuratedDramaSpec(

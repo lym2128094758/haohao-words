@@ -2,18 +2,25 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { PenTool, Sparkles, Trash2, Volume2 } from "lucide-react";
+import { Download, Headphones, PenTool, Printer, Sparkles, Trash2, Volume2 } from "lucide-react";
 import { studyToolsApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
 import { formatWordMeaning } from "@/lib/format";
+import {
+  exportWordListAnkiTsv,
+  exportWordListCsv,
+  openPrintableDictationSheet,
+} from "@/lib/word-export";
 import { useToast } from "@/components/ToastProvider";
 import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
 
 export default function NewWordsPage() {
   const toast = useToast();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
+  const [walkmanOpen, setWalkmanOpen] = useState(false);
 
   const load = useCallback(async () => {
     const res = await studyToolsApi.getNewWords();
@@ -46,12 +53,75 @@ export default function NewWordsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {items.length > 0 && (
-            <Link
-              href="/practice?source=new"
-              className="glass-btn-blue inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium text-white"
-            >
-              <PenTool className="h-3.5 w-3.5" /> 生词专项听写
-            </Link>
+            <>
+              <button
+                type="button"
+                onClick={() => setWalkmanOpen(true)}
+                className="glass-pill-blue inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium text-[#1759a8]"
+              >
+                <Headphones className="h-3.5 w-3.5" /> 磨耳朵连播
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openPrintableDictationSheet(
+                    items.map((w) => ({
+                      word: w.word,
+                      phonetic: w.phonetic,
+                      meaning: w.meaning,
+                    })),
+                    "我的生词本"
+                  )
+                }
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+              >
+                <Printer className="h-3.5 w-3.5" /> A4 默写纸
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  exportWordListAnkiTsv(
+                    items.map((w) => ({
+                      word: w.word,
+                      phonetic: w.phonetic,
+                      meaning: w.meaning,
+                      example: w.example,
+                      tag: "new-words",
+                    })),
+                    "我的生词本"
+                  );
+                  toast.success(`已导出 ${items.length} 词为 Anki .tsv`);
+                }}
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+              >
+                <Download className="h-3.5 w-3.5" /> Anki
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  exportWordListCsv(
+                    items.map((w) => ({
+                      word: w.word,
+                      phonetic: w.phonetic,
+                      meaning: w.meaning,
+                      example: w.example,
+                      tag: "生词本",
+                    })),
+                    "我的生词本"
+                  );
+                  toast.success(`已导出 ${items.length} 词为 CSV`);
+                }}
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+              >
+                <Download className="h-3.5 w-3.5" /> CSV
+              </button>
+              <Link
+                href="/practice?source=new"
+                className="glass-btn-blue inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium text-white"
+              >
+                <PenTool className="h-3.5 w-3.5" /> 生词专项听写
+              </Link>
+            </>
           )}
           <div className="inline-flex items-center rounded-full bg-black/[0.045] p-1">
             <Link
@@ -148,6 +218,12 @@ export default function NewWordsPage() {
             ? `/vocabulary/${panelWord.vocabulary_id}?wordId=${panelWord.id}&q=${encodeURIComponent(panelWord.word)}`
             : undefined
         }
+      />
+      <AudioWalkmanPlayer
+        open={walkmanOpen}
+        title="我的生词本"
+        words={items}
+        onClose={() => setWalkmanOpen(false)}
       />
     </main>
   );

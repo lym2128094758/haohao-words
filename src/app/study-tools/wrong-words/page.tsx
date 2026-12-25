@@ -6,8 +6,11 @@ import { useRouter } from "next/navigation";
 import {
   BookmarkPlus,
   CheckSquare,
+  Download,
+  Headphones,
   PenTool,
   Play,
+  Printer,
   Search,
   Sparkles,
   Square,
@@ -17,9 +20,15 @@ import {
 import { personalVocabApi, studyToolsApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
 import { formatWordMeaning, formatZhDateTime } from "@/lib/format";
+import {
+  exportWordListAnkiTsv,
+  exportWordListCsv,
+  openPrintableDictationSheet,
+} from "@/lib/word-export";
 import { useToast } from "@/components/ToastProvider";
 import { GlassSelect } from "@/components/GlassSelect";
 import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
 
 type DatePreset = "all" | "today" | "7d" | "30d";
 type MinWrongPreset = 1 | 2 | 3;
@@ -48,6 +57,7 @@ export default function WrongWordsPage() {
     "dictation" | "listen_choice" | "spelling" | "choice"
   >("dictation");
   const [startingDraft, setStartingDraft] = useState(false);
+  const [walkmanOpen, setWalkmanOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [wRes, dRes, pRes] = await Promise.all([
@@ -450,6 +460,67 @@ export default function WrongWordsPage() {
                   ? `选词再练 (${selectedList.length} 词)`
                   : `练当前筛选 (${filteredItems.length} 词)`}
               </button>
+              <button
+                type="button"
+                onClick={() => setWalkmanOpen(true)}
+                className="glass-pill-blue inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-[#1759a8]"
+              >
+                <Headphones className="h-3.5 w-3.5" /> 磨耳朵连播
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openPrintableDictationSheet(
+                    (selectedList.length > 0 ? selectedList : filteredItems).map((w) => ({
+                      word: w.word,
+                      phonetic: w.phonetic,
+                      meaning: w.meaning,
+                    })),
+                    "我的错词本"
+                  )
+                }
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+              >
+                <Printer className="h-3.5 w-3.5" /> A4 默写纸
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedList.length > 0 ? selectedList : filteredItems;
+                  exportWordListAnkiTsv(
+                    target.map((w) => ({
+                      word: w.word,
+                      phonetic: w.phonetic,
+                      meaning: w.meaning,
+                      tag: w.vocabulary_name || "wrong-words",
+                    })),
+                    "错词本"
+                  );
+                  toast.success(`已导出 ${target.length} 词为 Anki .tsv`);
+                }}
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+              >
+                <Download className="h-3.5 w-3.5" /> Anki
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedList.length > 0 ? selectedList : filteredItems;
+                  exportWordListCsv(
+                    target.map((w) => ({
+                      word: w.word,
+                      phonetic: w.phonetic,
+                      meaning: w.meaning,
+                      tag: w.vocabulary_name || "错词本",
+                    })),
+                    "错词本"
+                  );
+                  toast.success(`已导出 ${target.length} 词为 CSV`);
+                }}
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+              >
+                <Download className="h-3.5 w-3.5" /> CSV
+              </button>
             </div>
           </div>
         )}
@@ -570,6 +641,12 @@ export default function WrongWordsPage() {
             ? `/vocabulary/${panelWord.vocabulary_id}?wordId=${panelWord.id}&q=${encodeURIComponent(panelWord.word)}`
             : undefined
         }
+      />
+      <AudioWalkmanPlayer
+        open={walkmanOpen}
+        title="错词本专项连播"
+        words={selectedList.length > 0 ? selectedList : filteredItems}
+        onClose={() => setWalkmanOpen(false)}
       />
     </main>
   );

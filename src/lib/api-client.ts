@@ -266,6 +266,23 @@ export const vocabApi = {
     }>(
       `/words/search?q=${encodeURIComponent(q)}&limit=${limit}${exact ? "&exact=1" : ""}`
     ),
+  extractArticleWords: (payload: {
+    text: string;
+    exclude_mastered?: boolean;
+    min_coca_rank?: number;
+  }) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        total_tokens: number;
+        extracted_count: number;
+        extracted_words: any[];
+        segments: { text: string; lemma?: string }[];
+      };
+    }>("/words/extract", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const studyToolsApi = {

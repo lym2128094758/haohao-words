@@ -17,8 +17,12 @@ import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "好好记单词",
-  description: "好好记单词 — 词源博物馆、FSRS 智能闪卡、AI 情景剧场与全能听写工作台",
+  description: "好好记单词 — 词源博物馆、FSRS 智能闪卡、AI 情景剧场、外刊提取生词与全能听写工作台",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('haohao_app_theme_v1');if(t==='dark'){document.documentElement.dataset.theme='dark';document.documentElement.classList.add('dark');}}catch(e){}})();`;

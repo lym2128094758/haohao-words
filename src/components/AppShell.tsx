@@ -8,6 +8,7 @@ import {
   BookOpen,
   Command,
   Dices,
+  FileText,
   FolderHeart,
   Grid2x2,
   Layers,
@@ -90,7 +91,8 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/etymology") ||
     pathname.startsWith("/search") ||
     pathname.startsWith("/practice") ||
-    pathname.startsWith("/ai-memory")
+    pathname.startsWith("/ai-memory") ||
+    pathname.startsWith("/reader")
   ) {
     return true;
   }
@@ -283,15 +285,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const mobileMoreItems = [
+    { href: "/reader", label: "外刊文章提词", icon: FileText, desc: "粘贴真题自动标生词" },
     { href: "/flashcards", label: "FSRS 智能闪卡", icon: Layers, desc: "间隔记忆复习" },
     { href: "/ai-memory", label: "AI 情景剧场", icon: Sparkles, desc: "7 大题材微短剧" },
     { href: "/study-tools/wrong-words", label: "错词本与草稿", icon: Wrench, desc: "筛选与选词再练" },
-    { href: "/study-tools/new-words", label: "我的生词本", icon: BookOpen, desc: "重点收藏词条" },
-    { href: "/my-vocabularies", label: "我的自建词库", icon: FolderHeart, desc: "自定义词单导入" },
+    { href: "/my-vocabularies", label: "我的自建词库", icon: FolderHeart, desc: "自定义词单与导出" },
     { href: "/statistics", label: "学习统计看板", icon: BarChart3, desc: "热力图与区间趋势" },
   ];
 
   const mobileMoreActive =
+    pathname.startsWith("/reader") ||
     pathname.startsWith("/flashcards") ||
     pathname.startsWith("/ai-memory") ||
     pathname.startsWith("/study-tools") ||

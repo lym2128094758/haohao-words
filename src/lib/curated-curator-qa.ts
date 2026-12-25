@@ -91,6 +91,71 @@ export const CURATED_CONFUSABLES_BANK: Record<string, string> = {
 - **algorithm**（源自 9 世纪波斯数学家花剌子模 *al-Khwārizmī*）：指**步骤明确、有限且可重复执行的计算/求解流程**。
 - **formula**（拉丁语「小模具」）：指**数学公式、化学式或固定配方**。
 - **heuristic**（希腊语「发现」，与 Eureka 同源）：指**凭经验快速逼近答案的启发式策略**，不保证绝对最优但够快。`,
+
+  ambiguous: `区分 **ambiguous / vague / obscure**：
+- **ambiguous**（拉丁语 *ambi-* 两边 + *agere* 驱赶）：特指**一语双关、存在两种以上合理解释**的「歧义」（如合同条款模棱两可）。
+- **vague**（拉丁语 *vagus* 游荡）：指轮廓模糊、细节不清、**泛泛而谈**（\`a vague memory\` 模糊记忆）。
+- **obscure**（拉丁语「阴暗遮蔽」）：指**晦涩难懂或鲜为人知**（\`an obscure poet\` 寂寂无名的诗人）。`,
+
+  ubiquitous: `区分 **ubiquitous / pervasive / prevalent**：
+- **ubiquitous**（拉丁语 *ubique*「无处不在」）：带一点轻微幽默感，形容**走哪儿都能撞见**（如智能手机、二维码）。
+- **pervasive**（*per-* 穿透 + *vadere* 走）：强调**像气味或氛围一样渗透进方方面面**（常用于焦虑、偏见、影响）。
+- **prevalent**（*prae-* 在前 + *valere* 强壮）：客观统计语气，指**某时期/地区普遍流行或占主导**。`,
+
+  mitigate: `外刊与雅思写作高频「减轻」三剑客 **mitigate / alleviate / ease**：
+- **mitigate**（拉丁语 *mitis*「温和」）：最正式，专门搭配**风险、损失、灾害、气候影响**（\`mitigate risks\`）。
+- **alleviate**（拉丁语 *levis*「轻」）：专门搭配**痛苦、贫困、压力、症状**（\`alleviate pain/poverty\`）。
+- **ease**：最口语通用，缓解紧张、交通拥堵或情绪。`,
+
+  paradigm: `区分 **paradigm / model / framework**：
+- **paradigm**（古希腊语 *para-* 在旁 + *deiknynai* 展示）：指整个学科或行业公认的**底层思维范式**，一旦颠覆就叫 \`paradigm shift\`（范式转移）。
+- **model**：侧重可计算、可复现的**具体模型或典范**。
+- **framework**：侧重支撑开发或分析的**结构骨架/方法论框架**。`,
+
+  pragmatic: `区分 **pragmatic / practical / realistic**：
+- **pragmatic**（古希腊语 *pragma*「实干/事务」）：高级褒义词，指**不空谈主义、以解决实际问题为导向的务实派**。
+- **practical**：最日常，形容方案好用、东西实用（\`practical advice\`）。
+- **realistic**：侧重**不切实际幻想的对立面**，评估目标是否「现实可行」。`,
+
+  arbitrary: `区分 **arbitrary / random / subjective**：
+- **arbitrary**（拉丁语 *arbiter* 仲裁官）：原指仲裁者全凭一己之见拍板，现代含贬义，指**武断的、随心所欲、毫无道理依据的**（\`arbitrary rules\`）。
+- **random**：中性统计学概念，指**等概率、无规律可循的随机**。
+- **subjective**：中性偏学术，指**受个人立场/感受影响的主观判断**。`,
+
+  coherent: `区分 **coherent / consistent / logical**：
+- **coherent**（拉丁语 *co-* 一起 + *haerere* 黏附）：强调文章、发言或战略**前后严丝合缝、条理连贯**（\`a coherent argument\`）。
+- **consistent**：强调**一以贯之、不自相矛盾**，前后标准统一。
+- **logical**：强调**推演严密、合乎逻辑规律**。`,
+
+  trivial: `区分 **trivial / minor / negligible**：
+- **trivial**（拉丁语 *tri-* 三 + *via* 路）：原指古代三岔路口街坊闲聊的琐事，指**鸡毛蒜皮、微不足道**（\`trivial details\`）。
+- **minor**：中性词「次要的、轻微的」（\`minor injuries\` 轻伤）。
+- **negligible**（与 neglect 同源）：数据/科学语境高频，指**小到可以忽略不计的**。`,
+
+  subtle: `区分 **subtle / delicate / nuanced**：
+- **subtle**（拉丁语「经线之下极细的丝」）：指**极其微妙、不仔细品就察觉不到**的差别或暗示（\`a subtle hint\`）。
+- **delicate**：强调**娇嫩易碎、需要小心拿捏**（如瓷器、微妙的外交局势）。
+- **nuanced**：外刊极爱用的高级词，夸赞分析**富有层次感、不非黑即白**。`,
+
+  vulnerable: `区分 **vulnerable / fragile / susceptible**：
+- **vulnerable**（拉丁语 *vulnus*「伤口」）：原意「容易受伤的」，指系统、群体或内心**缺乏防护、易受攻击或打击**。
+- **fragile**：强调**材质或关系本身脆弱易碎**（\`fragile ecosystem\`）。
+- **susceptible**：多用于医学和心理，指**体质或心智容易受某物侵袭/影响**（\`susceptible to flu\`）。`,
+
+  nemesis: `区分 **nemesis / rival / adversary**：
+- **nemesis**（古希腊复仇与正义女神涅墨西斯）：原指惩罚狂妄者的天谴，现代指**命中注定的死对头、怎么都跨不过去的克星**。
+- **rival**（拉丁语「同用一条河水的人」）：势均力敌的**竞争对手**，不一定带宿命感。
+- **adversary**：偏书面/军事/法律语境，指**敌手、对抗方**。`,
+
+  sabotage: `区分 **sabotage / undermine / disrupt**：
+- **sabotage**（法语 *sabot*「木鞋」）：传说工人把木鞋卡进机器齿轮搞罢工，专指**蓄意暗中破坏**（\`sabotage a deal\`）。
+- **undermine**（字面「在墙脚下挖坑」）：指**悄无声息地削弱根基/公信力**（未必是故意的）。
+- **disrupt**：硅谷与商业热词，中性偏褒，指**打破旧格局的颠覆性创新**（\`disruptive tech\`）。`,
+
+  vaccine: `区分 **vaccine / serum / antibiotic**：
+- **vaccine**（拉丁语 *vacca*「母牛」，因爱德华·詹纳用牛痘预防天花）：**疫苗**，提前训练免疫系统预防病毒。
+- **antibiotic**（*anti-* 抗 + *bio* 生命）：**抗生素**，专门杀灭**细菌**（对病毒无效！）。
+- **serum**：**血清**，用于应急提供现成抗体或护肤精华液。`,
 };
 
 export const CURATED_SPELLING_BANK: Record<string, string> = {
@@ -135,6 +200,27 @@ export const CURATED_SPELLING_BANK: Record<string, string> = {
 
   colonel: `**为什么 colonel（上校）读音像 kernel /ˈkɜːrnəl/？**
 英语同时吸收了两个版本：拼写借了法语的 **colonel**（源自意大利语 *colonnello* 纵队指挥官），但读音却借了西班牙/古法语早期的变体 **coronel**（因为两个 l 挨太近发生异化变成 r）！结果就留下了「眼看 l、嘴读 r」的英语史上最奇葩反差。`,
+
+  knight: `**为什么 knight（骑士）开头的 k 和中间的 gh 都不发音？**
+它不是生来就沉默的！在中世纪古英语里，*cniht* 里的 **k** 和喉音 **gh** 全都实实在在发出来。几百年语音简化把 \`kn-\` 缩成 \`/n/\`、把喉擦音 \`gh\` 吞掉拉长元音，唯独印刷术提前把古老拼写「冻」在了纸上——同理还有 \`knife\`、\`know\`、\`night\`。`,
+
+  wednesday: `**为什么 Wednesday 拼写里有 d 却读作 /ˈwenzdeɪ/？**
+它来自北欧主神奥丁的古英语名字 **Wōdnesdæg**（「沃登神之日」）。口语连读几百年把中间的 \`d\` 磨掉了，但记住「**Wed-nes-day**（结婚那天不慌张）」，默写永远不会漏字母！`,
+
+  salmon: `**为什么 salmon（三文鱼）里的 l 不发音？**
+中世纪英语借自古法语 *samoun*，原本干净利落地没有 l。文艺复兴学者为了致敬拉丁原形 *salmo*（源自 *salire* 跳跃——三文鱼洄游跃瀑布！），把 **l** 补回了拼写里，但嘴上照样读 \`/ˈsæmən/\`！`,
+
+  queue: `**为什么 queue（排队）后面拖着四个不发音的 ueue？**
+英语圈经典段子：「\`queue\` 就是字母 **q** 后面排着四个默默等待轮到自己的字母！」它来自法语 *queue*（尾巴/队列，源自拉丁语 *cauda* 尾巴），拼写记住 **q + ue + ue** 两对双胞胎！`,
+
+  bureaucracy: `**长难词 bureaucracy（官僚主义）怎么拼一次过？**
+拆成两半就不怕了：**bureau**（法语「书桌/办公局」，原指铺在桌上的粗呢布）+ **-cracy**（古希腊语「统治」，同 \`democracy\` 民主）。字面就是「办公桌的统治」！`,
+
+  pneumonia: `**为什么 pneumonia（肺炎）开头的 p 不发音？**
+源自古希腊语 *pneumōn*（肺，与 *pneuma* 呼吸/空气同源）。就像 \`psychology\` 一样，英语口语嫌词首 \`pn-\` 连读拗口直接吞掉了 **p**，拼写却忠实保留了希腊血统。`,
+
+  rendezvous: `**为什么 rendezvous（约会/会合）尾字母 s 不发音？**
+这是从法语整句原封不动搬进英语的词：*rendez-vous* 字面就是「请您亲自到场（present yourself）」。法语词尾的 \`s\` 通常不发音，读作 \`/ˈrɒndeɪvuː/\`，拼写拆成 **ren + dez + vous** 轻松搞定。`,
 };
 
 /**

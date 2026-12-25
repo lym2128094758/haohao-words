@@ -9,8 +9,10 @@ import {
   Download,
   Edit3,
   FileUp,
+  Headphones,
   PenTool,
   Plus,
+  Printer,
   Sparkles,
   Trash2,
   Upload,
@@ -19,8 +21,14 @@ import {
 import { personalVocabApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
 import { formatWordMeaning } from "@/lib/format";
+import {
+  exportWordListAnkiTsv,
+  exportWordListCsv,
+  openPrintableDictationSheet,
+} from "@/lib/word-export";
 import { useToast } from "@/components/ToastProvider";
 import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
 
 const STATUS_CYCLE = ["unlearned", "learning", "mastered"] as const;
 const STATUS_TEXT: Record<string, { label: string; cls: string }> = {
@@ -46,6 +54,7 @@ function MyVocabulariesInner() {
   // Edit single word state
   const [editingWord, setEditingWord] = useState<any | null>(null);
   const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
+  const [walkmanOpen, setWalkmanOpen] = useState(false);
 
   const loadList = useCallback(async () => {
     const res = await personalVocabApi.list();
@@ -276,12 +285,75 @@ function MyVocabulariesInner() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {words.length > 0 && (
-                    <Link
-                      href={`/practice?source=personal&vocab=${activeId}`}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-xs font-medium text-white"
-                    >
-                      <PenTool className="h-3.5 w-3.5" /> 听写此词库
-                    </Link>
+                    <>
+                      <Link
+                        href={`/practice?source=personal&vocab=${activeId}`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-xs font-medium text-white"
+                      >
+                        <PenTool className="h-3.5 w-3.5" /> 听写此词库
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setWalkmanOpen(true)}
+                        className="glass-pill-blue inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-xs font-medium text-[#1759a8]"
+                      >
+                        <Headphones className="h-3.5 w-3.5" /> 磨耳朵连播
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openPrintableDictationSheet(
+                            words.map((w) => ({
+                              word: w.word,
+                              phonetic: w.phonetic,
+                              meaning: w.meaning,
+                            })),
+                            activeVocab.name
+                          )
+                        }
+                        className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
+                      >
+                        <Printer className="h-3.5 w-3.5" /> A4 默写纸
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          exportWordListAnkiTsv(
+                            words.map((w) => ({
+                              word: w.word,
+                              phonetic: w.phonetic,
+                              meaning: w.meaning,
+                              example: w.example,
+                              tag: activeVocab.name,
+                            })),
+                            activeVocab.name
+                          );
+                          toast.success(`已导出 ${words.length} 词为 Anki .tsv`);
+                        }}
+                        className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Anki
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          exportWordListCsv(
+                            words.map((w) => ({
+                              word: w.word,
+                              phonetic: w.phonetic,
+                              meaning: w.meaning,
+                              example: w.example,
+                              tag: activeVocab.name,
+                            })),
+                            activeVocab.name
+                          );
+                          toast.success(`已导出 ${words.length} 词为 CSV`);
+                        }}
+                        className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
+                      >
+                        <Download className="h-3.5 w-3.5" /> CSV
+                      </button>
+                    </>
                   )}
                   <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e5e5e6] bg-[#fafafa] px-3.5 text-xs font-medium text-[#101113] hover:bg-[#f0f0f2]">
                     <FileUp className="h-3.5 w-3.5" /> 上传 CSV / TXT
@@ -464,6 +536,12 @@ function MyVocabulariesInner() {
           );
           setPanelWord((prev) => (prev && prev.id === w.id ? { ...prev, status } : prev));
         }}
+      />
+      <AudioWalkmanPlayer
+        open={walkmanOpen}
+        title={activeVocab?.name || "自建词库"}
+        words={words}
+        onClose={() => setWalkmanOpen(false)}
       />
     </main>
   );
