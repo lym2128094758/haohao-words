@@ -1,4 +1,4 @@
-export type AppTheme = "light" | "dark";
+export type AppTheme = "light" | "warm" | "dark";
 
 const THEME_STORAGE_KEY = "haohao_app_theme_v1";
 
@@ -6,7 +6,7 @@ export function getThemePref(): AppTheme {
   if (typeof window === "undefined") return "light";
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "dark" || saved === "light") return saved;
+    if (saved === "dark" || saved === "warm" || saved === "light") return saved;
   } catch {}
   return "light";
 }

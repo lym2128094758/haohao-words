@@ -12,6 +12,7 @@ import {
   Command,
   Compass,
   Dices,
+  Download,
   FileText,
   Flame,
   FolderHeart,
@@ -30,6 +31,7 @@ import {
   Sparkles,
   Sun,
   Type,
+  Upload,
   Volume2,
   Wrench,
   X,
@@ -53,6 +55,8 @@ import { AppTheme, applyThemeToDocument, getThemePref, setThemePref } from "@/li
 import { AvatarSvg, BrandLogo } from "./AvatarSvg";
 import { useToast } from "./ToastProvider";
 import { SelectionLookupPopover } from "./SelectionLookupPopover";
+import { FocusPomodoroPopover } from "./FocusPomodoroPopover";
+import { downloadLocalBackupJson, restoreLocalBackupJson } from "@/lib/local-backup";
 
 interface AppUser {
   id: number;
@@ -135,6 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [myMenuOpen, setMyMenuOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const myMenuRef = useRef<HTMLDivElement | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [quickJumpQ, setQuickJumpQ] = useState("");
   const [speechPrefs, setSpeechPrefs] = useState<SpeechPrefs>(() => getSpeechPrefs());
   const [typographyPrefs, setTypographyPrefs] = useState<TypographyPrefs>(() =>
@@ -155,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
-      const next: AppTheme = prev === "dark" ? "light" : "dark";
+      const next: AppTheme = prev === "light" ? "warm" : prev === "warm" ? "dark" : "light";
       setThemePref(next);
       return next;
     });
@@ -464,16 +469,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </kbd>
               </button>
 
-              {/* Light / Dark Obsidian Glass Mode Switcher */}
+              {/* Focus Pomodoro + Procedural White Noise */}
+              <FocusPomodoroPopover />
+
+              {/* 3-Way Theme Switcher: Light Glass -> Warm Paper -> Dark Obsidian */}
               <button
                 type="button"
                 onClick={toggleTheme}
-                title={theme === "dark" ? "切换浅色冰川玻璃" : "切换暗夜黑曜石护眼模式"}
-                aria-label={theme === "dark" ? "切换浅色模式" : "切换深色模式"}
+                title={
+                  theme === "light"
+                    ? "当前：浅色冰川玻璃（点击切暖纸护眼）"
+                    : theme === "warm"
+                    ? "当前：暖纸护眼模式（点击切暗夜黑曜石）"
+                    : "当前：暗夜黑曜石（点击切浅色冰川玻璃）"
+                }
+                aria-label="切换界面外观主题"
                 className="glass-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-[#52525b] hover:text-[#101113]"
               >
                 {theme === "dark" ? (
                   <Sun className="h-4 w-4 text-amber-300" />
+                ) : theme === "warm" ? (
+                  <BookOpen className="h-4 w-4 text-amber-700" />
                 ) : (
                   <Moon className="h-4 w-4" />
                 )}
@@ -739,23 +755,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
 
             <div className="mt-5 space-y-4">
-              {/* Theme Switcher */}
+              {/* Theme Switcher (3 Themes: Glacier Glass / Warm Paper / Obsidian Dark) */}
               <div>
                 <label className="text-xs font-medium text-[#52525b]">界面外观主题</label>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="mt-2 grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setTheme("light");
                       setThemePref("light");
                     }}
-                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition ${
+                    className={`flex h-10 items-center justify-center gap-1 rounded-xl text-xs font-medium transition ${
                       theme === "light"
                         ? "bg-[#1d1d1f] text-white"
                         : "bg-[#f4f4f5] text-[#52525b] hover:bg-[#e4e4e7]"
                     }`}
                   >
-                    <Sun className="h-3.5 w-3.5" /> 浅色冰川玻璃
+                    <Sun className="h-3.5 w-3.5" /> 浅色冰川
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme("warm");
+                      setThemePref("warm");
+                    }}
+                    className={`flex h-10 items-center justify-center gap-1 rounded-xl text-xs font-medium transition ${
+                      theme === "warm"
+                        ? "bg-[#8a5a2b] text-white"
+                        : "bg-[#f4efe4] text-[#5c4632] hover:bg-[#ebe2d0]"
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" /> 暖纸护眼
                   </button>
                   <button
                     type="button"
@@ -763,13 +793,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setTheme("dark");
                       setThemePref("dark");
                     }}
-                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition ${
+                    className={`flex h-10 items-center justify-center gap-1 rounded-xl text-xs font-medium transition ${
                       theme === "dark"
                         ? "bg-[#1d1d1f] text-white"
                         : "bg-[#f4f4f5] text-[#52525b] hover:bg-[#e4e4e7]"
                     }`}
                   >
-                    <Moon className="h-3.5 w-3.5" /> 暗夜黑曜石夜背
+                    <Moon className="h-3.5 w-3.5" /> 暗夜夜背
                   </button>
                 </div>
               </div>
@@ -963,6 +993,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       );
                     })}
                   </div>
+                </div>
+              </div>
+
+              {/* Local Learning Data Backup & Restore */}
+              <div className="space-y-2 border-t border-black/[0.06] pt-3 text-xs">
+                <p className="text-[11px] font-medium text-[#8e8e93]">
+                  学习数据本地备份（错句本 / 自定义材料 / 考期计划 / 雅思草稿 / 偏好）
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const { count, filename } = downloadLocalBackupJson();
+                      toast.success(`已导出 ${count} 项数据至 ${filename}`);
+                    }}
+                    className="glass-pill inline-flex h-9 items-center justify-center gap-1.5 rounded-xl font-medium text-[#1d1d1f]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#0066d6]" /> 导出 JSON 备份
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => backupInputRef.current?.click()}
+                    className="glass-pill inline-flex h-9 items-center justify-center gap-1.5 rounded-xl font-medium text-[#1d1d1f]"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-emerald-600" /> 导入 JSON 恢复
+                  </button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      file
+                        .text()
+                        .then((txt) => {
+                          const res = restoreLocalBackupJson(txt);
+                          const restoredTheme = getThemePref();
+                          setTheme(restoredTheme);
+                          applyThemeToDocument(restoredTheme);
+                          const restoredTypo = getTypographyPrefs();
+                          setTypographyPrefs(restoredTypo);
+                          applyTypographyToDocument(restoredTypo);
+                          setSpeechPrefs(getSpeechPrefs());
+                          toast.success(`已恢复 ${res.restoredCount} 项本地数据，刷新页面后全部生效`);
+                        })
+                        .catch((err: any) => {
+                          toast.error(err?.message || "恢复备份失败");
+                        });
+                    }}
+                  />
                 </div>
               </div>
 
