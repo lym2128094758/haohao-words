@@ -169,6 +169,41 @@ export const authApi = {
   logout: () => apiRequest("/auth/logout", { method: "POST" }),
 };
 
+export const ieltsAiApi = {
+  gradeWriting: (payload: {
+    task: "Task 1" | "Task 2";
+    prompt: string;
+    essay: string;
+    tags?: string[];
+  }) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        overall_band: number;
+        criteria: {
+          tr: { band: number; label: string; comment: string };
+          cc: { band: number; label: string; comment: string };
+          lr: { band: number; label: string; comment: string };
+          gra: { band: number; label: string; comment: string };
+        };
+        strengths: string[];
+        corrections: {
+          original: string;
+          improved: string;
+          issue: string;
+          category: string;
+        }[];
+        upgraded_paragraph: string;
+        action_plan: string[];
+        model?: string;
+      };
+      meta?: { remaining_quota?: number };
+    }>("/ai/ielts-writing", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};
+
 export const vocabApi = {
   getGroups: () =>
     apiRequest<{ success: boolean; data: any[] }>("/vocabulary-groups", {

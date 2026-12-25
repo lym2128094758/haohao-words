@@ -12,6 +12,8 @@ tsconfig.tsbuildinfo
 # Local runtime user database & backups
 data/db.json
 data/db.*.json
+data/backups/
+data/tts-cache/
 backup/
 
 # Logs & OS files

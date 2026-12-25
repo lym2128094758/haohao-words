@@ -36,7 +36,7 @@ import {
   WRITING_REVIEW_TAGS,
 } from "@/lib/ielts-hub-data";
 import { speakWord } from "@/lib/speech";
-import { practiceApi } from "@/lib/api-client";
+import { ieltsAiApi, practiceApi } from "@/lib/api-client";
 import { useApp } from "@/components/AppShell";
 
 type HubTab = "overview" | "sentences" | "writing" | "speaking";
@@ -128,6 +128,23 @@ export default function IeltsCenterPage() {
   const [showOutline, setShowOutline] = useState<boolean>(false);
   const [checkedDiag, setCheckedDiag] = useState<boolean>(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [aiGrading, setAiGrading] = useState<boolean>(false);
+  const [aiError, setAiError] = useState<string>("");
+  const [aiReview, setAiReview] = useState<{
+    overall_band: number;
+    criteria: {
+      tr: { band: number; label: string; comment: string };
+      cc: { band: number; label: string; comment: string };
+      lr: { band: number; label: string; comment: string };
+      gra: { band: number; label: string; comment: string };
+    };
+    strengths: string[];
+    corrections: { original: string; improved: string; issue: string; category: string }[];
+    upgraded_paragraph: string;
+    action_plan: string[];
+    model?: string;
+  } | null>(null);
+  const [aiRemainingQuota, setAiRemainingQuota] = useState<number | null>(null);
 
   // Load saved draft per prompt & user namespace (never overwrites new prompt with stale essay)
   useEffect(() => {
@@ -143,7 +160,39 @@ export default function IeltsCenterPage() {
     setWriteTimerRunning(false);
     setCheckedDiag(false);
     setSelectedTags([]);
+    setAiReview(null);
+    setAiError("");
   }, [promptId, draftNamespace, activePrompt.recommendedMinutes]);
+
+  const handleAiGradeWriting = async () => {
+    setAiError("");
+    if (!user) {
+      setAiError("登录后即可使用 AI 考官四维逐句精批（下方免费本地诊断无需登录）");
+      return;
+    }
+    if (essay.trim().length < 40) {
+      setAiError("请至少写满 40 个字符再提交考官精批");
+      return;
+    }
+    setCheckedDiag(true);
+    setAiGrading(true);
+    try {
+      const res = await ieltsAiApi.gradeWriting({
+        task: activePrompt.task,
+        prompt: activePrompt.prompt,
+        essay: essay.trim(),
+        tags: selectedTags,
+      });
+      setAiReview(res.data);
+      if (typeof res.meta?.remaining_quota === "number") {
+        setAiRemainingQuota(res.meta.remaining_quota);
+      }
+    } catch (err: any) {
+      setAiError(err?.message || "考官精批失败，请稍后重试");
+    } finally {
+      setAiGrading(false);
+    }
+  };
 
   const handleEssayChange = (nextVal: string) => {
     setEssay(nextVal);
@@ -850,16 +899,163 @@ export default function IeltsCenterPage() {
                   })}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!essay.trim()}
-                  onClick={() => setCheckedDiag(true)}
-                  className="glass-btn-dark inline-flex h-10 items-center gap-1.5 rounded-full px-6 text-xs font-semibold text-white disabled:opacity-45"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> 生成结构诊断
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!essay.trim()}
+                    onClick={() => setCheckedDiag(true)}
+                    className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-[#101113] disabled:opacity-45"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> 免费结构诊断
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!essay.trim() || aiGrading}
+                    onClick={handleAiGradeWriting}
+                    className="glass-btn-dark inline-flex h-10 items-center gap-1.5 rounded-full px-6 text-xs font-semibold text-white disabled:opacity-45"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {aiGrading ? "考官逐句批改中…" : "AI 考官逐句精批"}
+                  </button>
+                </div>
               </div>
+
+              {aiError && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
+                  <span>{aiError}</span>
+                  {!user && (
+                    <Link
+                      href="/login?next=/ielts"
+                      className="font-semibold text-[#0066d6] underline underline-offset-2"
+                    >
+                      去登录
+                    </Link>
+                  )}
+                </div>
+              )}
             </div>
+
+            {/* AI Examiner 4-Dimension Report */}
+            {aiReview && (
+              <div className="glass-panel space-y-5 rounded-[28px] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] pb-4">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-base font-semibold text-[#101113]">
+                      <Sparkles className="h-4 w-4 text-[#0066d6]" />
+                      AI 雅思官方四维精批报告
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-[#696a6d]">
+                      按 TR/TA、CC、LR、GRA 四项评分标准生成
+                      {aiRemainingQuota !== null ? ` · 今日剩余 AI 次数 ${aiRemainingQuota}` : ""}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-[#0066d6]/12 px-4 py-2 text-center">
+                    <span className="block text-[10px] font-medium text-[#0055b8]">预估总分</span>
+                    <strong className="font-mono text-2xl font-bold text-[#0055b8]">
+                      Band {aiReview.overall_band.toFixed(1)}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* 4 Official Criteria Cards */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      aiReview.criteria.tr,
+                      aiReview.criteria.cc,
+                      aiReview.criteria.lr,
+                      aiReview.criteria.gra,
+                    ] as const
+                  ).map((c) => (
+                    <div key={c.label} className="glass-subcard rounded-2xl p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#101113]">{c.label}</span>
+                        <span className="rounded-full bg-[#0066d6]/12 px-2.5 py-0.5 font-mono text-xs font-bold text-[#0055b8]">
+                          {c.band.toFixed(1)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-[#52525b]">{c.comment}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Sentence-by-sentence Redline Corrections */}
+                {aiReview.corrections.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h4 className="text-xs font-semibold text-[#101113]">逐句纠错与高分替换</h4>
+                    {aiReview.corrections.map((item, idx) => (
+                      <div key={idx} className="glass-subcard space-y-1.5 rounded-2xl p-4 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                            {item.category}
+                          </span>
+                        </div>
+                        <p className="font-en-display text-[13px] text-red-700 line-through decoration-red-400/80">
+                          {item.original}
+                        </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-en-display text-[13.5px] font-medium text-emerald-800">
+                            {item.improved}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => speakWord(item.improved, { accent: "en-GB" })}
+                            className="glass-pill inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#0066d6]"
+                            title="朗读升格句"
+                          >
+                            <Volume2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <p className="text-[11px] leading-relaxed text-[#696a6d]">{item.issue}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Band 7.5+ Rewritten Paragraph */}
+                {aiReview.upgraded_paragraph && (
+                  <div className="rounded-2xl border border-[#0066d6]/20 bg-[#0066d6]/[0.05] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-semibold text-[#0055b8]">Band 7.5+ 核心段落升格示范</h4>
+                      <button
+                        type="button"
+                        onClick={() => speakWord(aiReview.upgraded_paragraph, { accent: "en-GB" })}
+                        className="glass-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#0055b8]"
+                      >
+                        <Volume2 className="h-3 w-3" /> 听英音示范
+                      </button>
+                    </div>
+                    <p className="mt-2 font-en-display text-[13.5px] leading-relaxed text-[#101113]">
+                      {aiReview.upgraded_paragraph}
+                    </p>
+                  </div>
+                )}
+
+                {/* Strengths & Action Plan */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {aiReview.strengths.length > 0 && (
+                    <div className="glass-subcard rounded-2xl p-4 text-xs">
+                      <p className="font-semibold text-emerald-700">亮点肯定</p>
+                      <ul className="mt-2 space-y-1 text-[#52525b]">
+                        {aiReview.strengths.map((s, i) => (
+                          <li key={i}>• {s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {aiReview.action_plan.length > 0 && (
+                    <div className="glass-subcard rounded-2xl p-4 text-xs">
+                      <p className="font-semibold text-[#0055b8]">下一步提分重点</p>
+                      <ul className="mt-2 space-y-1 text-[#52525b]">
+                        {aiReview.action_plan.map((a, i) => (
+                          <li key={i}>• {a}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Instant Local Writing Diagnostic Card */}
             {checkedDiag && (

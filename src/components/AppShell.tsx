@@ -8,6 +8,7 @@ import {
   BarChart3,
   BookMarked,
   BookOpen,
+  ChevronDown,
   Command,
   Compass,
   Dices,
@@ -130,7 +131,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<AppTheme>("light");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [myMenuOpen, setMyMenuOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const myMenuRef = useRef<HTMLDivElement | null>(null);
   const [quickJumpQ, setQuickJumpQ] = useState("");
   const [speechPrefs, setSpeechPrefs] = useState<SpeechPrefs>(() => getSpeechPrefs());
   const [typographyPrefs, setTypographyPrefs] = useState<TypographyPrefs>(() =>
@@ -168,11 +171,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setQuickJumpOpen(false);
         setMobileMoreOpen(false);
         setSettingsOpen(false);
+        setMyMenuOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isBarePage]);
+
+  useEffect(() => {
+    if (!myMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (myMenuRef.current && !myMenuRef.current.contains(e.target as Node)) {
+        setMyMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    return () => window.removeEventListener("mousedown", onPointerDown);
+  }, [myMenuOpen]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -230,6 +245,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileMoreOpen(false);
+    setMyMenuOpen(false);
     if (isBarePage) {
       setAuthChecked(true);
       return;
@@ -281,15 +297,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/", label: "词库", icon: BookOpen, match: (p: string) => p === "/" || p.startsWith("/vocabulary") },
     { href: "/etymology", label: "词源", icon: ScrollText, match: (p: string) => p.startsWith("/etymology") },
     { href: "/flashcards", label: "闪卡", icon: Layers, match: (p: string) => p.startsWith("/flashcards") },
-    { href: "/ai-memory", label: "剧场", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
     { href: "/search", label: "查词", icon: Search, match: (p: string) => p.startsWith("/search") },
     { href: "/practice", label: "听写", icon: PenTool, match: (p: string) => p.startsWith("/practice") },
     { href: "/ielts", label: "雅思", icon: GraduationCap, match: (p: string) => p.startsWith("/ielts") || p.startsWith("/answer-prediction") || p.startsWith("/synonym-match") },
     { href: "/guides", label: "文档", icon: BookMarked, match: (p: string) => p.startsWith("/guides") },
-    { href: "/study-tools/new-words", label: "错词", icon: Wrench, match: (p: string) => p.startsWith("/study-tools") },
-    { href: "/my-vocabularies", label: "自建", icon: FolderHeart, match: (p: string) => p.startsWith("/my-vocabularies") },
-    { href: "/statistics", label: "统计", icon: BarChart3, match: (p: string) => p.startsWith("/statistics") },
   ];
+
+  const myMenuItems = [
+    { href: "/study-tools/new-words", label: "生词与错词本", desc: "复习薄弱词与未完草稿", icon: Wrench, match: (p: string) => p.startsWith("/study-tools") },
+    { href: "/my-vocabularies", label: "我的自建词库", desc: "导入自定义词单与打印", icon: FolderHeart, match: (p: string) => p.startsWith("/my-vocabularies") },
+    { href: "/statistics", label: "学习统计看板", desc: "热力图与每日趋势", icon: BarChart3, match: (p: string) => p.startsWith("/statistics") },
+    { href: "/ai-memory", label: "AI 情景剧场", desc: "用短剧串联记住生词", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
+    { href: "/reader", label: "外刊文章提词", desc: "粘贴原文自动标出生词", icon: FileText, match: (p: string) => p.startsWith("/reader") },
+  ];
+
+  const myMenuActive = myMenuItems.some((item) => item.match(pathname));
 
   // Primary 4 mobile bottom dock items (+ 5th "更多" drawer button)
   const mobileDockItems = [
@@ -350,7 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link href="/" className="shrink-0">
                 <BrandLogo />
               </Link>
-              <nav className="no-scrollbar hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-black/[0.04] p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] lg:flex">
+              <nav className="hidden items-center gap-0.5 rounded-full bg-black/[0.04] p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] lg:flex">
                 {navItems.map((item) => {
                   const active = item.match(pathname);
                   const Icon = item.icon;
@@ -358,7 +380,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[12px] font-medium transition-all xl:gap-1.5 xl:px-2.5 xl:text-[12.5px] 2xl:px-3 2xl:text-[13px] ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all xl:px-3 xl:text-[13px] ${
                         active
                           ? "bg-white/95 text-[#101113] shadow-[0_2px_10px_rgba(15,23,42,0.09),inset_0_1px_0_rgba(255,255,255,1)]"
                           : "text-[#52525b] hover:bg-white/55 hover:text-[#101113]"
@@ -369,6 +391,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </Link>
                   );
                 })}
+
+                {/* Grouped "我的" Liquid Glass Dropdown */}
+                <div ref={myMenuRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={myMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setMyMenuOpen((v) => !v)}
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all xl:px-3 xl:text-[13px] ${
+                      myMenuActive || myMenuOpen
+                        ? "bg-white/95 text-[#101113] shadow-[0_2px_10px_rgba(15,23,42,0.09),inset_0_1px_0_rgba(255,255,255,1)]"
+                        : "text-[#52525b] hover:bg-white/55 hover:text-[#101113]"
+                    }`}
+                  >
+                    <FolderHeart className="h-3.5 w-3.5" />
+                    <span>我的</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${myMenuOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {myMenuOpen && (
+                    <div
+                      role="menu"
+                      className="glass-popover animate-glass-pop absolute left-0 top-[calc(100%+10px)] z-50 w-60 rounded-[22px] p-2"
+                    >
+                      {myMenuItems.map((item) => {
+                        const Icon = item.icon;
+                        const active = item.match(pathname);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            role="menuitem"
+                            onClick={() => setMyMenuOpen(false)}
+                            className={`flex items-start gap-2.5 rounded-2xl px-3 py-2.5 transition ${
+                              active
+                                ? "bg-[#0066d6]/12 text-[#0055b8]"
+                                : "text-[#101113] hover:bg-black/[0.045]"
+                            }`}
+                          >
+                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0066d6]" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold leading-tight">{item.label}</p>
+                              <p className="mt-0.5 text-[11px] text-[#696a6d]">{item.desc}</p>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </nav>
             </div>
 

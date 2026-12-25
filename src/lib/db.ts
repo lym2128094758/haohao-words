@@ -485,18 +485,68 @@ export function buildChatCompletionsUrl(baseUrl: string): string {
   return `${clean}/chat/completions`;
 }
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __haohaoDbCache: { data: DbSchema; mtimeMs: number } | undefined;
+  // eslint-disable-next-line no-var
+  var __haohaoLastBackupDay: string | undefined;
+}
+
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
+const MAX_DAILY_BACKUPS = 7;
+
+function maybeCreateDailySnapshot(serialized: string): void {
+  const day = new Date().toISOString().slice(0, 10);
+  if (globalThis.__haohaoLastBackupDay === day) return;
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    }
+    const target = path.join(BACKUP_DIR, `db-${day}.json`);
+    if (!fs.existsSync(target)) {
+      fs.writeFileSync(target, serialized, "utf8");
+    }
+    globalThis.__haohaoLastBackupDay = day;
+
+    // Prune snapshots older than latest 7 days
+    const files = fs
+      .readdirSync(BACKUP_DIR)
+      .filter((f) => /^db-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+      .sort();
+    if (files.length > MAX_DAILY_BACKUPS) {
+      for (const old of files.slice(0, files.length - MAX_DAILY_BACKUPS)) {
+        try {
+          fs.unlinkSync(path.join(BACKUP_DIR, old));
+        } catch {}
+      }
+    }
+  } catch {}
+}
+
 export function readDb(): DbSchema {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_PATH)) {
     const initial = createInitialDb();
-    fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
+    const serialized = JSON.stringify(initial, null, 2);
+    fs.writeFileSync(DB_PATH, serialized, "utf8");
+    const mtimeMs = fs.statSync(DB_PATH).mtimeMs;
+    globalThis.__haohaoDbCache = { data: initial, mtimeMs };
     return initial;
   }
   try {
-    return JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as DbSchema;
+    const mtimeMs = fs.statSync(DB_PATH).mtimeMs;
+    if (globalThis.__haohaoDbCache && globalThis.__haohaoDbCache.mtimeMs === mtimeMs) {
+      return globalThis.__haohaoDbCache.data;
+    }
+    const parsed = JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as DbSchema;
+    globalThis.__haohaoDbCache = { data: parsed, mtimeMs };
+    return parsed;
   } catch {
+    if (globalThis.__haohaoDbCache?.data) {
+      return globalThis.__haohaoDbCache.data;
+    }
     const initial = createInitialDb();
     fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
     return initial;
@@ -508,7 +558,7 @@ export function writeDb(db: DbSchema): void {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   const serialized = JSON.stringify(db, null, 2);
-  const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
+  const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString("hex")}.tmp`;
   try {
     fs.writeFileSync(tmpPath, serialized, "utf8");
     fs.renameSync(tmpPath, DB_PATH);
@@ -518,6 +568,11 @@ export function writeDb(db: DbSchema): void {
     } catch {}
     fs.writeFileSync(DB_PATH, serialized, "utf8");
   }
+  try {
+    const mtimeMs = fs.statSync(DB_PATH).mtimeMs;
+    globalThis.__haohaoDbCache = { data: db, mtimeMs };
+  } catch {}
+  maybeCreateDailySnapshot(serialized);
 }
 
 export function extractToken(req: NextRequest): string | null {

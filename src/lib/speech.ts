@@ -46,17 +46,37 @@ function canUseDictVoice(clean: string): boolean {
   return clean.length <= 60 && wordCount <= 6 && /^[a-zA-Z0-9\s\-'.+/]+$/.test(clean);
 }
 
-function getOrCreateCachedAudio(clean: string, accent: "en-US" | "en-GB"): HTMLAudioElement {
-  const cacheKey = `${clean.toLowerCase()}|${accent}`;
+function canUseNeuralTts(clean: string): boolean {
+  return clean.length > 0 && clean.length <= 420 && /[a-zA-Z]/.test(clean);
+}
+
+function buildAudioSource(clean: string, accent: "en-US" | "en-GB", forceNeural = false): { key: string; url: string } {
+  if (!forceNeural && canUseDictVoice(clean)) {
+    const type = accent === "en-GB" ? 1 : 2;
+    return {
+      key: `dict|${clean.toLowerCase()}|${accent}`,
+      url: `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=${type}`,
+    };
+  }
+  return {
+    key: `neural|${clean.toLowerCase()}|${accent}`,
+    url: `/api/tts?text=${encodeURIComponent(clean)}&accent=${encodeURIComponent(accent)}`,
+  };
+}
+
+function getOrCreateCachedAudio(
+  clean: string,
+  accent: "en-US" | "en-GB",
+  forceNeural = false
+): { audio: HTMLAudioElement; cacheKey: string } {
+  const { key: cacheKey, url } = buildAudioSource(clean, accent, forceNeural);
   const existing = audioCache.get(cacheKey);
   if (existing) {
     // Refresh LRU recency
     audioCache.delete(cacheKey);
     audioCache.set(cacheKey, existing);
-    return existing;
+    return { audio: existing, cacheKey };
   }
-  const type = accent === "en-GB" ? 1 : 2;
-  const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=${type}`;
   const audio = new Audio(url);
   audio.preload = "auto";
   audioCache.set(cacheKey, audio);
@@ -73,20 +93,20 @@ function getOrCreateCachedAudio(clean: string, accent: "en-US" | "en-GB"): HTMLA
       audioCache.delete(oldestKey);
     }
   }
-  return audio;
+  return { audio, cacheKey };
 }
 
 /**
- * Quietly pre-warms audio in the browser cache so consecutive replays and next-word
+ * Quietly pre-warms audio in the browser cache so consecutive replays and next-word/sentence
  * transitions during dictation play with zero network stall.
  */
 export function preloadWordAudio(text: string, accent?: "en-US" | "en-GB"): void {
   if (typeof window === "undefined") return;
   const clean = String(text || "").trim();
-  if (!clean || !canUseDictVoice(clean)) return;
+  if (!clean || (!canUseDictVoice(clean) && !canUseNeuralTts(clean))) return;
   try {
     const resolvedAccent = accent || getSpeechPrefs().accent;
-    const audio = getOrCreateCachedAudio(clean, resolvedAccent);
+    const { audio } = getOrCreateCachedAudio(clean, resolvedAccent);
     if (audio.readyState === 0) {
       audio.load();
     }
@@ -136,10 +156,9 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
   stopSpeaking();
   const prefs = { ...getSpeechPrefs(), ...override };
 
-  // Prefer studio human audio from dictvoice (LRU cached for instant zero-latency replay)
-  if (canUseDictVoice(clean)) {
+  const playAudioElement = (forceNeural: boolean, onFail: () => void) => {
     try {
-      const audio = getOrCreateCachedAudio(clean, prefs.accent);
+      const { audio, cacheKey } = getOrCreateCachedAudio(clean, prefs.accent, forceNeural);
       audio.playbackRate = Math.max(0.65, Math.min(1.6, prefs.rate));
       try {
         audio.currentTime = 0;
@@ -161,9 +180,8 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
         audio.onended = null;
         audio.onerror = null;
         if (activeAudio === audio) activeAudio = null;
-        // Evict broken cached audio element so future attempts retry cleanly
-        audioCache.delete(`${clean.toLowerCase()}|${prefs.accent}`);
-        speakViaWebSpeech(clean, prefs, onEnd);
+        audioCache.delete(cacheKey);
+        onFail();
       };
 
       audio.onended = done;
@@ -172,10 +190,27 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
       if (p && typeof p.catch === "function") {
         p.catch(fallback);
       }
-      return;
     } catch {
-      // fall back to Web Speech API
+      onFail();
     }
+  };
+
+  // Tier 1: Short words/phrases use instant studio DictVoice -> fallback to Neural TTS -> Web Speech
+  if (canUseDictVoice(clean)) {
+    playAudioElement(false, () => {
+      if (canUseNeuralTts(clean)) {
+        playAudioElement(true, () => speakViaWebSpeech(clean, prefs, onEnd));
+      } else {
+        speakViaWebSpeech(clean, prefs, onEnd);
+      }
+    });
+    return;
+  }
+
+  // Tier 2: Full sentences use Neural TTS (/api/tts en-GB-SoniaNeural / en-US-JennyNeural) -> fallback to Web Speech
+  if (canUseNeuralTts(clean)) {
+    playAudioElement(true, () => speakViaWebSpeech(clean, prefs, onEnd));
+    return;
   }
 
   speakViaWebSpeech(clean, prefs, onEnd);
