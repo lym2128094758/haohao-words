@@ -361,6 +361,27 @@ export const studyToolsApi = {
     }),
   deleteWrongDraft: () =>
     apiRequest("/study-tools/wrong-words/draft", { method: "DELETE" }),
+  getWrongSentences: () =>
+    apiRequest<{ success: boolean; data: any[] }>("/study-tools/wrong-sentences", {
+      cache: "no-store",
+    }),
+  saveWrongSentence: (payload: {
+    sentence: string;
+    translation?: string;
+    word?: string;
+    phonetic?: string;
+    meaning?: string;
+    reasons?: string[];
+    source_mode?: string;
+  }) =>
+    apiRequest<{ success: boolean; data: any }>("/study-tools/wrong-sentences", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteWrongSentence: (id: string) =>
+    apiRequest(`/study-tools/wrong-sentences?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
 };
 
 export const practiceApi = {

@@ -79,6 +79,20 @@ export interface WrongWordRecord {
   last_wrong_at: string;
 }
 
+export interface WrongSentenceRecord {
+  id: string;
+  user_id: number;
+  sentence: string;
+  translation: string;
+  word: string;
+  phonetic: string;
+  meaning: string;
+  reasons: string[];
+  source_mode: string;
+  wrong_count: number;
+  last_wrong_at: string;
+}
+
 export type RecallMode = "en2zh" | "zh2en" | "audio" | "cloze";
 export type FsrsRatingName = "Again" | "Hard" | "Good" | "Easy";
 
@@ -224,6 +238,7 @@ export interface DbSchema {
   wordStatuses: Record<string, Record<number, "unlearned" | "learning" | "mastered">>; // userId -> wordId -> status
   newWords: Record<string, number[]>; // userId -> wordIds
   wrongWords: WrongWordRecord[];
+  wrongSentences?: WrongSentenceRecord[];
   personalVocabs: PersonalVocab[];
   personalWords: PersonalVocabWord[];
   practiceSessions: PracticeSession[];

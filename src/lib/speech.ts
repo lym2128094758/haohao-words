@@ -17,8 +17,30 @@ export const DEFAULT_SPEECH_PREFS: SpeechPrefs = {
   defaultCount: 10,
 };
 
+export type SpeechRuntimeState = "idle" | "loading" | "playing";
+
 let activeAudio: HTMLAudioElement | null = null;
 const audioCache = new Map<string, HTMLAudioElement>();
+let currentSpeechState: SpeechRuntimeState = "idle";
+const speechListeners = new Set<(st: SpeechRuntimeState) => void>();
+
+function emitSpeechState(next: SpeechRuntimeState) {
+  if (currentSpeechState === next) return;
+  currentSpeechState = next;
+  speechListeners.forEach((fn) => {
+    try {
+      fn(next);
+    } catch {}
+  });
+}
+
+export function subscribeSpeechState(listener: (st: SpeechRuntimeState) => void): () => void {
+  speechListeners.add(listener);
+  listener(currentSpeechState);
+  return () => {
+    speechListeners.delete(listener);
+  };
+}
 
 export function getSpeechPrefs(): SpeechPrefs {
   if (typeof window === "undefined") return DEFAULT_SPEECH_PREFS;
@@ -124,10 +146,15 @@ function speakViaWebSpeech(text: string, prefs: SpeechPrefs, onEnd?: () => void)
   const u = new SpeechSynthesisUtterance(text);
   u.lang = prefs.accent;
   u.rate = prefs.rate;
-  if (onEnd) {
-    u.onend = onEnd;
-    u.onerror = onEnd;
-  }
+  emitSpeechState("playing");
+  u.onend = () => {
+    emitSpeechState("idle");
+    onEnd?.();
+  };
+  u.onerror = () => {
+    emitSpeechState("idle");
+    onEnd?.();
+  };
   window.speechSynthesis.speak(u);
 }
 
@@ -137,6 +164,7 @@ export function stopSpeaking() {
       // Clear event handlers first so paused/cancelled audio never triggers stale callbacks
       activeAudio.onended = null;
       activeAudio.onerror = null;
+      activeAudio.onplaying = null;
       activeAudio.pause();
       activeAudio.currentTime = 0;
     } catch {}
@@ -145,6 +173,7 @@ export function stopSpeaking() {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
+  emitSpeechState("idle");
 }
 
 export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?: () => void) {
@@ -171,7 +200,11 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
         settled = true;
         audio.onended = null;
         audio.onerror = null;
-        if (activeAudio === audio) activeAudio = null;
+        audio.onplaying = null;
+        if (activeAudio === audio) {
+          activeAudio = null;
+          emitSpeechState("idle");
+        }
         onEnd?.();
       };
       const fallback = () => {
@@ -179,11 +212,21 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
         settled = true;
         audio.onended = null;
         audio.onerror = null;
-        if (activeAudio === audio) activeAudio = null;
+        audio.onplaying = null;
+        if (activeAudio === audio) {
+          activeAudio = null;
+          emitSpeechState("idle");
+        }
         audioCache.delete(cacheKey);
         onFail();
       };
 
+      emitSpeechState(audio.readyState >= 3 ? "playing" : "loading");
+      audio.onplaying = () => {
+        if (!settled && activeAudio === audio) {
+          emitSpeechState("playing");
+        }
+      };
       audio.onended = done;
       audio.onerror = fallback;
       const p = audio.play();

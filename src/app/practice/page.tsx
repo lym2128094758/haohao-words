@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -30,7 +31,9 @@ import {
   preloadWordAudio,
   setSpeechPrefsLocal,
   speakWord,
+  SpeechRuntimeState,
   stopSpeaking,
+  subscribeSpeechState,
 } from "@/lib/speech";
 import {
   ErrorPracticeDraft,
@@ -59,6 +62,22 @@ import { useApp } from "@/components/AppShell";
 import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import type { WrongSentenceItem } from "@/components/PracticeWrongSentencesPanel";
+
+const PracticeSummarySheet = dynamic(() => import("@/components/PracticeSummarySheet"), {
+  ssr: false,
+  loading: () => <p className="py-10 text-center text-xs text-[#696a6d]">正在整理本轮复盘…</p>,
+});
+
+const PracticeWrongSentencesPanel = dynamic(
+  () => import("@/components/PracticeWrongSentencesPanel"),
+  {
+    ssr: false,
+    loading: () => <p className="py-6 text-center text-xs text-[#696a6d]">正在加载精听错句本…</p>,
+  }
+);
+
+const GUEST_WRONG_SENTENCES_KEY = "haohao_guest_wrong_sentences_v1";
 
 type SourceKind = "public" | "ielts_num" | "wrong" | "new" | "personal";
 type PracticeMode = "dictation" | "listen_choice" | "spelling" | "choice" | "sentence";
@@ -102,6 +121,8 @@ interface AnswerReviewItem {
   word: string;
   phonetic: string;
   meaning: string;
+  example?: string;
+  example_cn?: string;
   user_answer: string;
   is_correct: boolean;
   reportOk: boolean;
@@ -181,11 +202,15 @@ function PracticeInner() {
   );
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [sentenceSubMode, setSentenceSubMode] = useState<SentenceSubMode>("recite");
-  const [sentenceSourceTab, setSentenceSourceTab] = useState<"topics" | "books" | "packs" | "custom">("topics");
+  const [sentenceSourceTab, setSentenceSourceTab] = useState<
+    "topics" | "books" | "packs" | "custom" | "wrong_sentences"
+  >("topics");
+  const [wrongSentences, setWrongSentences] = useState<WrongSentenceItem[]>([]);
+  const [speechState, setSpeechState] = useState<SpeechRuntimeState>("idle");
   const [sentenceTopics, setSentenceTopics] = useState<
     { id: string; name: string; tagline: string; count: number }[]
   >([]);
-  const [totalUniqueSentences, setTotalUniqueSentences] = useState<number>(12463);
+  const [totalUniqueSentences, setTotalUniqueSentences] = useState<number>(13749);
   const [selectedTopicId, setSelectedTopicId] = useState<string>("all");
   const [topicSearchQ, setTopicSearchQ] = useState<string>("");
   const [customArticleText, setCustomArticleText] = useState<string>("");
@@ -301,6 +326,115 @@ function PracticeInner() {
     setContinuousCountdown(null);
     stopSpeaking();
   }, []);
+
+  useEffect(() => subscribeSpeechState(setSpeechState), []);
+
+  // Load Wrong Sentences Book (server-backed when logged in, localStorage for guests)
+  const loadWrongSentences = useCallback(async () => {
+    if (user) {
+      try {
+        const res = await studyToolsApi.getWrongSentences();
+        setWrongSentences(res.data || []);
+        return;
+      } catch {}
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(GUEST_WRONG_SENTENCES_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) setWrongSentences(parsed);
+      } catch {}
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadWrongSentences();
+  }, [loadWrongSentences]);
+
+  const recordWrongSentence = useCallback(
+    async (
+      item: { word: string; phonetic?: string; meaning?: string; example?: string; example_cn?: string },
+      reasons: string[] = []
+    ) => {
+      const sentence = String(item.example || "").trim();
+      if (sentence.length < 3) return;
+      const payload = {
+        sentence,
+        translation: item.example_cn || item.meaning || "",
+        word: item.word || "",
+        phonetic: item.phonetic || "",
+        meaning: item.meaning || "",
+        reasons,
+        source_mode: sentenceSubMode,
+      };
+      if (user) {
+        try {
+          const res = await studyToolsApi.saveWrongSentence(payload);
+          if (res.data) {
+            setWrongSentences((prev) => [
+              res.data,
+              ...prev.filter((x) => x.id !== res.data.id),
+            ]);
+          }
+          return;
+        } catch {}
+      }
+      if (typeof window !== "undefined") {
+        setWrongSentences((prev) => {
+          const key = sentence.toLowerCase().replace(/\s+/g, " ");
+          const existing = prev.find((x) => x.sentence.toLowerCase().replace(/\s+/g, " ") === key);
+          let next: WrongSentenceItem[];
+          if (existing) {
+            const mergedReasons = Array.from(new Set([...(existing.reasons || []), ...reasons])).slice(0, 5);
+            const updated: WrongSentenceItem = {
+              ...existing,
+              wrong_count: (existing.wrong_count || 1) + 1,
+              reasons: mergedReasons,
+              last_wrong_at: new Date().toISOString(),
+            };
+            next = [updated, ...prev.filter((x) => x.id !== existing.id)];
+          } else {
+            const created: WrongSentenceItem = {
+              id: `gws_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              sentence,
+              translation: payload.translation,
+              word: payload.word,
+              phonetic: payload.phonetic,
+              meaning: payload.meaning,
+              reasons,
+              wrong_count: 1,
+              last_wrong_at: new Date().toISOString(),
+            };
+            next = [created, ...prev].slice(0, 150);
+          }
+          try {
+            localStorage.setItem(GUEST_WRONG_SENTENCES_KEY, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      }
+    },
+    [sentenceSubMode, user]
+  );
+
+  const removeWrongSentence = useCallback(
+    async (id: string) => {
+      if (user && !id.startsWith("gws_")) {
+        await studyToolsApi.deleteWrongSentence(id).catch(() => {});
+      }
+      setWrongSentences((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(GUEST_WRONG_SENTENCES_KEY, JSON.stringify(next));
+          } catch {}
+        }
+        return next;
+      });
+      toast.success("已从精听错句本移出");
+    },
+    [toast, user]
+  );
 
   useEffect(() => {
     return () => {
@@ -959,6 +1093,8 @@ function PracticeInner() {
           word: current.word,
           phonetic: current.phonetic || "",
           meaning: current.meaning || "",
+          example: current.example || "",
+          example_cn: current.example_cn || "",
           user_answer: userAnswer,
           is_correct: ok,
           reportOk,
@@ -966,7 +1102,9 @@ function PracticeInner() {
         },
       ]);
 
-      if (!ok && current.id < 900000 && user) {
+      if (!ok && mode === "sentence" && current.example) {
+        recordWrongSentence(current, sentenceSubMode === "label" ? [...labelAttributions] : []);
+      } else if (!ok && current.id < 900000 && user) {
         toast.info(`已自动加入错词本：${current.word}`);
       }
     },
@@ -976,7 +1114,10 @@ function PracticeInner() {
       correctCount,
       current,
       isErrorDraftSession,
+      labelAttributions,
       mode,
+      recordWrongSentence,
+      sentenceSubMode,
       sessionId,
       stopAudioLoop,
       toast,
@@ -1169,8 +1310,15 @@ function PracticeInner() {
         : current.word;
     activeWordKeyRef.current = `${sessionId}:${index}:${current.id}:${current.word}`;
     setAudioPlayCount(0);
-    if (mode !== "sentence" && words[index + 1]?.word) {
-      preloadWordAudio(words[index + 1].word, cfg.accent);
+    // Preload next 2 items (sentences OR words) so switching to the next question plays with zero wait!
+    if (mode === "sentence") {
+      const next1 = words[index + 1]?.example;
+      const next2 = words[index + 2]?.example;
+      if (next1) preloadWordAudio(next1, cfg.accent);
+      if (next2) preloadWordAudio(next2, cfg.accent);
+    } else {
+      if (words[index + 1]?.word) preloadWordAudio(words[index + 1].word, cfg.accent);
+      if (words[index + 2]?.word) preloadWordAudio(words[index + 2].word, cfg.accent);
     }
     if (feedback === "idle") {
       startAudioLoopForWord(targetAudioText);
@@ -1351,6 +1499,12 @@ function PracticeInner() {
           mode === "sentence" ? current.example || current.word : current.word,
           { accent: cfg.accent, rate: cfg.playSpeed }
         );
+      } else if (e.key === "F3") {
+        e.preventDefault();
+        speakWord(
+          mode === "sentence" ? current.example || current.word : current.word,
+          { accent: cfg.accent, rate: 0.75 }
+        );
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1387,11 +1541,16 @@ function PracticeInner() {
       word: x.word,
       phonetic: x.phonetic,
       meaning: x.meaning,
+      example: x.example || "",
+      example_cn: x.example_cn || "",
     }));
     await launchSessionWithWords({
       list,
-      vocabTag: "__wrong__",
-      label: `本轮错词即刻复刷（${list.length} 词）`,
+      vocabTag: mode === "sentence" ? "__wrong_sentences__" : "__wrong__",
+      label:
+        mode === "sentence"
+          ? `本轮错句即刻复刷（${list.length} 句）`
+          : `本轮错词即刻复刷（${list.length} 词）`,
     });
   };
 
@@ -1850,6 +2009,17 @@ function PracticeInner() {
                     >
                       自定义贴文断句（无限）
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSentenceSourceTab("wrong_sentences")}
+                      className={`rounded-full px-3 py-1 font-medium transition ${
+                        sentenceSourceTab === "wrong_sentences"
+                          ? "bg-[#bd541d] text-white shadow-2xs"
+                          : "text-[#696a6d]"
+                      }`}
+                    >
+                      错句本（{wrongSentences.length}）
+                    </button>
                   </div>
                   {sentenceSourceTab === "books" && sentenceBookMeta && (
                     <span className="text-[11px] text-[#52525b]">
@@ -1939,6 +2109,37 @@ function PracticeInner() {
                           }`}
                     </button>
                   </div>
+                ) : sentenceSourceTab === "wrong_sentences" ? (
+                  <PracticeWrongSentencesPanel
+                    items={wrongSentences}
+                    accent={cfg.accent}
+                    playSpeed={cfg.playSpeed}
+                    subModeLabel={
+                      sentenceSubMode === "recite"
+                        ? "看中文默写"
+                        : sentenceSubMode === "listen"
+                        ? "整句精听"
+                        : sentenceSubMode === "cloze"
+                        ? "语义挖空"
+                        : "标记精听"
+                    }
+                    onRemove={removeWrongSentence}
+                    onPracticeAll={async (items) => {
+                      const list = items.map((s, idx) => ({
+                        id: 970000 + idx,
+                        word: s.word || `Sentence ${idx + 1}`,
+                        phonetic: s.phonetic || "",
+                        meaning: s.meaning || s.translation || "精听错句复刷",
+                        example: s.sentence,
+                        example_cn: s.translation || "",
+                      }));
+                      await launchSessionWithWords({
+                        list,
+                        vocabTag: "__wrong_sentences__",
+                        label: `精听错句本复刷（${list.length} 句）`,
+                      });
+                    }}
+                  />
                 ) : sentenceSourceTab === "custom" ? (
                   <div className="space-y-3">
                     <p className="text-xs text-[#52525b]">
@@ -2418,155 +2619,35 @@ function PracticeInner() {
             )}
           </div>
         ) : done ? (
-          /* SESSION SUMMARY & REVIEW SHEET */
-          <div className="mt-8">
-            <div className="text-center">
-              <CheckCircle2 className="mx-auto h-12 w-12 text-[#059669]" />
-              <h2 className="mt-3 text-xl font-semibold text-[#101113]">本轮练习完成</h2>
-              <p className="mt-1 text-xs text-[#696a6d]">{sessionLabel}</p>
-              <p className="mt-2 text-sm text-[#52525b]">
-                正确 <strong className="text-emerald-700">{correctCount}</strong> 题 · 错误{" "}
-                <strong className="text-red-600">{wrongCount}</strong> 题 · 正确率{" "}
-                <strong className="text-[#101113]">
-                  {Math.round((correctCount / Math.max(1, correctCount + wrongCount)) * 100)}%
-                </strong>
-              </p>
-
-              {/* Label Listening Distribution Report */}
-              {mode === "sentence" && sentenceSubMode === "label" && labelSessionLog.length > 0 && (
-                <div className="mx-auto mt-4 max-w-lg rounded-2xl border border-black/[0.08] bg-white/75 p-4 text-left text-xs">
-                  <p className="font-semibold text-[#101113]">标记式精听掌握与归因分布</p>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-xl bg-emerald-500/12 p-2.5">
-                      <p className="text-[11px] text-emerald-800">听懂</p>
-                      <strong className="text-base font-bold text-emerald-700">
-                        {labelSessionLog.filter((x) => x.mastery === "understood").length}
-                      </strong>
-                    </div>
-                    <div className="rounded-xl bg-amber-500/12 p-2.5">
-                      <p className="text-[11px] text-amber-800">模糊</p>
-                      <strong className="text-base font-bold text-amber-700">
-                        {labelSessionLog.filter((x) => x.mastery === "fuzzy").length}
-                      </strong>
-                    </div>
-                    <div className="rounded-xl bg-red-500/12 p-2.5">
-                      <p className="text-[11px] text-red-800">茫然</p>
-                      <strong className="text-base font-bold text-red-700">
-                        {labelSessionLog.filter((x) => x.mastery === "blank").length}
-                      </strong>
-                    </div>
-                  </div>
-                  {FAILURE_ATTRIBUTION_META.some((a) =>
-                    labelSessionLog.some((x) => x.reasons.includes(a.id))
-                  ) && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#52525b]">
-                      <span>失分原因统计：</span>
-                      {FAILURE_ATTRIBUTION_META.map((a) => {
-                        const cnt = labelSessionLog.filter((x) => x.reasons.includes(a.id)).length;
-                        if (!cnt) return null;
-                        return (
-                          <span
-                            key={a.id}
-                            className="rounded-full bg-amber-500/12 px-2.5 py-0.5 font-medium text-amber-900"
-                          >
-                            {a.label} × {cnt}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                {wrongReviewItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={retryWrongWordsFromSession}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#bd541d] px-5 text-xs font-medium text-white shadow-xs hover:brightness-110"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> 立刻复刷本轮 {wrongReviewItems.length} 个错词
-                  </button>
-                )}
-                {activeChapterMeta && activeChapterMeta.chapterIndex < activeChapterMeta.totalChapters && (
-                  <button
-                    type="button"
-                    onClick={() => startChapterSession(activeChapterMeta.chapterIndex + 1, false)}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-5 text-xs font-medium text-white"
-                  >
-                    下一章（第 {activeChapterMeta.chapterIndex + 1} 章） →
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={exitSession}
-                  className="inline-flex h-11 items-center rounded-full border border-black/[0.1] bg-white/80 px-5 text-xs font-medium text-[#101113] hover:bg-white"
-                >
-                  返回章节/模式选择
-                </button>
-                <Link
-                  href="/study-tools/wrong-words"
-                  className="inline-flex h-11 items-center rounded-full border border-black/[0.1] bg-white/80 px-5 text-xs font-medium text-[#101113] hover:bg-white"
-                >
-                  查看错词本
-                </Link>
-              </div>
-            </div>
-
-            {/* Detailed Answer Sheet */}
-            {reviewItems.length > 0 && (
-              <div className="mt-6 rounded-[24px] border border-black/[0.06] bg-white/65 p-4">
-                <p className="text-xs font-semibold text-[#101113]">本轮作答复盘（共 {reviewItems.length} 词）</p>
-                <div className="mt-3 max-h-[280px] space-y-2 overflow-y-auto pr-1">
-                  {reviewItems.map((it, idx) => (
-                    <div
-                      key={`${it.word}_${idx}`}
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ${
-                        it.is_correct ? "bg-emerald-50/70" : "bg-red-50/80"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <strong className="text-[#101113]">{it.word}</strong>
-                          <span className="text-[11px] text-[#696a6d]">{it.phonetic}</span>
-                          {!it.is_correct && (
-                            <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] text-red-700">
-                              你的作答：{it.user_answer || "空"}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-[11px] text-[#52525b]">{it.meaning}</p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openWordInspector({ id: it.word_id, word: it.word, phonetic: it.phonetic, meaning: it.meaning }, "etymology")}
-                          className="glass-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#7c3aed] hover:bg-white"
-                        >
-                          <ScrollText className="h-3 w-3" /> 词源
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openWordInspector({ id: it.word_id, word: it.word, phonetic: it.phonetic, meaning: it.meaning }, "basic_memory")}
-                          className="glass-pill-blue inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#1759a8]"
-                        >
-                          <Sparkles className="h-3 w-3" /> 速记卡
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => speakWord(it.word, { accent: cfg.accent, rate: cfg.playSpeed })}
-                          className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full"
-                          aria-label={`朗读 ${it.word}`}
-                        >
-                          <Volume2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          /* SESSION SUMMARY & REVIEW SHEET (Lazy-loaded module) */
+          <PracticeSummarySheet
+            mode={mode}
+            sentenceSubMode={sentenceSubMode}
+            sessionLabel={sessionLabel}
+            correctCount={correctCount}
+            wrongCount={wrongCount}
+            accent={cfg.accent}
+            playSpeed={cfg.playSpeed}
+            reviewItems={reviewItems}
+            wrongReviewItems={wrongReviewItems}
+            labelSessionLog={labelSessionLog.map((item) => ({
+              sentence: item.word,
+              mastery: item.mastery,
+              reasons: item.reasons,
+            }))}
+            activeChapterMeta={
+              activeChapterMeta
+                ? {
+                    chapterIndex: activeChapterMeta.chapterIndex,
+                    totalChapters: activeChapterMeta.totalChapters,
+                  }
+                : null
+            }
+            onRetryWrong={retryWrongWordsFromSession}
+            onNextChapter={(nextIdx) => startChapterSession(nextIdx, false)}
+            onExit={exitSession}
+            onInspectWord={(item, tab) => openWordInspector(item, tab)}
+          />
         ) : current ? (
           /* ACTIVE PRACTICE CARD */
           <div className="mt-6">
@@ -2783,12 +2864,38 @@ function PracticeInner() {
                           rate: cfg.playSpeed,
                         })
                       }
-                      className="glass-pill inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-[#101113]"
+                      className={`glass-pill inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-[#101113] ${
+                        speechState === "playing" ? "ring-2 ring-[#0066d6]/35" : ""
+                      }`}
                     >
-                      <Volume2 className="h-4 w-4 text-[#0066d6]" />
-                      {sentenceSubMode === "recite"
+                      <Volume2
+                        className={`h-4 w-4 text-[#0066d6] ${
+                          speechState === "playing" || speechState === "loading"
+                            ? "animate-pulse"
+                            : ""
+                        }`}
+                      />
+                      {speechState === "loading"
+                        ? "真人语音合成中…"
+                        : speechState === "playing"
+                        ? "真人朗读中…"
+                        : sentenceSubMode === "recite"
                         ? "点此听整句示范朗读"
-                        : `重播整句 (${cfg.accent === "en-GB" ? "英" : "美"} ${cfg.playSpeed}x)`}
+                        : `重播整句 (${cfg.accent === "en-GB" ? "英" : "美"} ${cfg.playSpeed}x · F2)`}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        speakWord(current.example || current.word, {
+                          accent: cfg.accent,
+                          rate: 0.75,
+                        })
+                      }
+                      title="以 0.75 倍慢速精听当前句子（快捷键 F3）"
+                      className="glass-pill inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#0055b8]"
+                    >
+                      <Headphones className="h-3.5 w-3.5" /> 0.75x 慢读 (F3)
                     </button>
 
                     {feedback === "idle" &&
