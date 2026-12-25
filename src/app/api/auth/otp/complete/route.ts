@@ -92,12 +92,15 @@ export async function POST(req: NextRequest) {
   db.sessions[token] = user.id;
   writeDb(db);
 
+  const isHttps =
+    req.headers.get("x-forwarded-proto") === "https" || req.nextUrl.protocol === "https:";
   const res = NextResponse.json({
     success: true,
-    data: { token, user },
+    data: { user },
   });
   res.cookies.set("auth_token", token, {
     httpOnly: true,
+    secure: isHttps,
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 30,

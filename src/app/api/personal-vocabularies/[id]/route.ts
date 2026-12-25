@@ -41,6 +41,13 @@ export async function DELETE(
       { status: 401 }
     );
   }
+  const vocab = db.personalVocabs.find((v) => v.id === id && v.user_id === user.id);
+  if (!vocab) {
+    return NextResponse.json(
+      { success: false, error: { code: "NOT_FOUND", message: "词库不存在" } },
+      { status: 404 }
+    );
+  }
   db.personalVocabs = db.personalVocabs.filter((v) => !(v.id === id && v.user_id === user.id));
   db.personalWords = db.personalWords.filter((w) => w.vocab_id !== id);
   writeDb(db);

@@ -8,7 +8,15 @@ export async function POST(req: NextRequest) {
     delete db.sessions[token];
     writeDb(db);
   }
+  const isHttps =
+    req.headers.get("x-forwarded-proto") === "https" || req.nextUrl.protocol === "https:";
   const res = NextResponse.json({ success: true });
-  res.cookies.set("auth_token", "", { path: "/", maxAge: 0, sameSite: "lax" });
+  res.cookies.set("auth_token", "", {
+    httpOnly: true,
+    secure: isHttps,
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
+  });
   return res;
 }

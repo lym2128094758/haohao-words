@@ -16,10 +16,14 @@ export async function GET(req: NextRequest) {
       { status: 403 }
     );
   }
+  const memErrors = Array.isArray(globalThis.__haohaoClientErrors)
+    ? globalThis.__haohaoClientErrors
+    : [];
+  const merged = [...db.clientErrors, ...memErrors].slice(-50).reverse();
   return NextResponse.json({
     success: true,
     data: {
-      errors: [...db.clientErrors].reverse().slice(0, 50),
+      errors: merged,
       page_views_count: db.pageViews.length,
       devices_count: db.devices.length,
       study_segments_count: db.studySegments.length,

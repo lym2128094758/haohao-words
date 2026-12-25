@@ -21,6 +21,23 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const until = Number(sessionStorage.getItem("haohao_otp_cooldown_until") || "0");
+      const savedEmail = sessionStorage.getItem("haohao_otp_sent_email") || "";
+      const rem = Math.ceil((until - Date.now()) / 1000);
+      if (rem > 0) {
+        setCountdown(rem);
+        if (savedEmail) {
+          setEmail(savedEmail);
+          setSentEmail(savedEmail);
+          setOtpSent(true);
+        }
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     if (countdown <= 0) return;
     const t = window.setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => window.clearTimeout(t);
@@ -38,6 +55,10 @@ export default function LoginPage() {
       setSentEmail(normalized);
       setOtpSent(true);
       setCountdown(60);
+      try {
+        sessionStorage.setItem("haohao_otp_cooldown_until", String(Date.now() + 60_000));
+        sessionStorage.setItem("haohao_otp_sent_email", normalized);
+      } catch {}
       toast.success(`验证码已发送至 ${normalized}，请查收邮件`);
     } catch (e: any) {
       setErrorMsg(e?.message || "验证码发送失败，请稍后重试");
@@ -56,8 +77,12 @@ export default function LoginPage() {
         preserveAuthOnError: true,
       });
 
-      authStorage.setToken(res.data.token);
+      authStorage.setToken(null);
       authStorage.setUserPhone(res.data.user.email || res.data.user.phone || "");
+      try {
+        sessionStorage.removeItem("haohao_otp_cooldown_until");
+        sessionStorage.removeItem("haohao_otp_sent_email");
+      } catch {}
       await authApi.getProfile({ preserveAuthOnError: true });
       toast.success("登录成功，欢迎回来");
       const rawNext =
@@ -87,7 +112,7 @@ export default function LoginPage() {
             邮箱验证码登录
           </h1>
           <p className="mt-1.5 text-[14px] text-[#6e6e73]">
-            首次登录自动创建个人词库与 FSRS 记忆档案
+            首次登录自动为你建立个人词库和复习计划
           </p>
         </div>
 
@@ -184,7 +209,7 @@ export default function LoginPage() {
               href="/"
               className="text-xs font-medium text-[#0066d6] underline-offset-4 hover:underline"
             >
-              免登录直接体验（词库 · 词源 · 查词 · 听写）→
+              先直接体验
             </Link>
           </div>
 

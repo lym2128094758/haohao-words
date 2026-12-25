@@ -63,6 +63,13 @@ export async function DELETE(
       { status: 401 }
     );
   }
+  const vocab = db.personalVocabs.find((v) => v.id === vocabId && v.user_id === user.id);
+  if (!vocab) {
+    return NextResponse.json(
+      { success: false, error: { code: "NOT_FOUND", message: "自建词库不存在" } },
+      { status: 404 }
+    );
+  }
   const pubWord = getWordById(Number(wordId));
   if (pubWord) {
     db.personalWords = db.personalWords.filter(

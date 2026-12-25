@@ -1315,6 +1315,7 @@ function PracticeInner() {
   useEffect(() => {
     if (!sessionId || done || !current || panelWord) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (feedback !== "idle" && e.key === "Enter") {
         e.preventDefault();
         handleNext();
@@ -1727,10 +1728,10 @@ function PracticeInner() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-[#101113]">
-                      全能句子精听与默写（支持多词等价批改）
+                      句子精听与默写
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#696a6d]">
-                      自动认可 <code>cannot=can not</code>、<code>50%=50 per cent</code>、<code>$45=45 dollars</code> 与英美拼写，支持语义挖空与标记精听。
+                      支持 <code>cannot=can not</code>、<code>50%=50 per cent</code>、<code>$45=45 dollars</code> 与英美拼写容错，可切换整句、语义挖空或标记精听。
                     </p>
                   </div>
                   <div className="inline-flex flex-wrap items-center rounded-full bg-black/[0.05] p-1 text-xs">
@@ -1814,7 +1815,7 @@ function PracticeInner() {
                           : "text-[#696a6d]"
                       }`}
                     >
-                      12 大主题真句池（{totalUniqueSentences.toLocaleString()} 句）
+                      按主题选句（{totalUniqueSentences.toLocaleString()} 句）
                     </button>
                     <button
                       type="button"
@@ -1887,7 +1888,7 @@ function PracticeInner() {
                       {(sentenceTopics.length
                         ? sentenceTopics
                         : [
-                            { id: "all", name: "全库去重真句总池", tagline: "横跨 24 本词库去重双语句", count: 12463 },
+                            { id: "all", name: "全部主题随机真句", tagline: "横跨 24 本词库的全部双语例句", count: 13749 },
                             { id: "daily", name: "日常口语与生活场景", tagline: "家庭、社交、餐饮、出行高频句", count: 497 },
                             { id: "biz", name: "经济、商业与消费", tagline: "市场、物价、金融、贸易句", count: 488 },
                             { id: "law", name: "社会治理、政策与法律", tagline: "政府政策、法规、公共议题句", count: 412 },
@@ -2930,6 +2931,7 @@ function PracticeInner() {
                               setClozeAnswers((prev) => ({ ...prev, [seg.id]: e.target.value }))
                             }
                             onKeyDown={(e) => {
+                              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                               if (e.key === " " && blankIdx < clozeBlankIds.length - 1) {
                                 e.preventDefault();
                                 const nextId = clozeBlankIds[blankIdx + 1];
@@ -2986,12 +2988,13 @@ function PracticeInner() {
                       autoFocus
                       spellCheck={false}
                       onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                         if (e.key === "Enter" && !e.shiftKey && feedback === "idle") {
                           e.preventDefault();
                           if (input.trim()) handleSpellSubmit(e);
                         }
                       }}
-                      placeholder="请默写完整英文句子（自动认可 cannot=can not / 50%=50 per cent / 英美拼写，按 Enter 直接提交）…"
+                      placeholder="输入你听到的完整英文句子，按 Enter 提交…"
                       className="w-full rounded-2xl border border-black/[0.12] bg-white/85 p-4 font-en-display text-base leading-relaxed outline-none backdrop-blur-sm focus:border-[#0066d6]"
                     />
                     <div className="flex justify-end gap-2">

@@ -11,8 +11,8 @@ export interface TopicDef {
 const TOPIC_DEFS: TopicDef[] = [
   {
     id: "all",
-    name: "全库去重真句总池",
-    tagline: "横跨 24 本词库去重后的全部双语例句",
+    name: "全部主题随机真句",
+    tagline: "横跨 24 本词库的全部双语例句",
     pattern: /./,
   },
   {

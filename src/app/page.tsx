@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -42,6 +42,8 @@ export default function HomePage() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [lastVocabId, setLastVocabId] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string>("");
+  const searchReqIdRef = useRef(0);
 
   // Daily 10-minute learning flow widgets
   const [fsrsStats, setFsrsStats] = useState<any>(null);
@@ -49,16 +51,25 @@ export default function HomePage() {
   const [wrongDraft, setWrongDraft] = useState<any>(null);
   const [practiceSummary, setPracticeSummary] = useState<any>(null);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setLastVocabId(localStorage.getItem("haohao_last_vocab_id") || "");
-    }
+  const loadCatalog = useCallback(() => {
+    setLoading(true);
+    setLoadError("");
     Promise.all([vocabApi.getGroups(), vocabApi.getVocabularies()])
       .then(([gRes, bRes]) => {
         setGroups(gRes.data || []);
         setBooks(bRes.data || []);
       })
+      .catch((err: any) => {
+        setLoadError(err?.message || "词库加载失败，请检查网络后重试");
+      })
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setLastVocabId(localStorage.getItem("haohao_last_vocab_id") || "");
+    }
+    loadCatalog();
 
     // Non-blocking fetch for the "Today's 10-Min Study Flow" strip
     flashcardsApi
@@ -77,18 +88,23 @@ export default function HomePage() {
       .getStatistics()
       .then((r) => setPracticeSummary(r.data || null))
       .catch(() => {});
-  }, []);
+  }, [loadCatalog]);
 
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
+      searchReqIdRef.current += 1;
       setSearchResults([]);
       return;
     }
+    const reqId = ++searchReqIdRef.current;
     const t = window.setTimeout(() => {
       vocabApi
         .searchWords(trimmed, 8)
-        .then((res) => setSearchResults(res.data || []))
+        .then((res) => {
+          if (searchReqIdRef.current !== reqId) return;
+          setSearchResults(res.data || []);
+        })
         .catch(() => {});
     }, 180);
     return () => window.clearTimeout(t);
@@ -480,7 +496,7 @@ export default function HomePage() {
             </div>
             <p className="mt-2.5 text-sm font-semibold text-[#101113]">同义替换库 &amp; 速配测</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              6 大场景题面↔录音同义替换速览与连击配对训练（零缺口 3 列）
+              6 大场景题面与录音同义替换速览，支持限时配对训练
             </p>
           </Link>
         </div>
@@ -524,6 +540,17 @@ export default function HomePage() {
 
         {loading ? (
           <p className="py-12 text-center text-sm text-[#696a6d]">正在加载词库…</p>
+        ) : loadError ? (
+          <div className="glass-panel mt-4 flex flex-col items-center justify-center rounded-[24px] px-6 py-12 text-center">
+            <p className="text-sm font-medium text-[#101113]">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadCatalog}
+              className="glass-btn-dark mt-4 inline-flex h-9 items-center rounded-full px-5 text-xs font-medium text-white"
+            >
+              重新加载词库
+            </button>
+          </div>
         ) : (
           <div
             className={`mt-4 grid gap-4 ${

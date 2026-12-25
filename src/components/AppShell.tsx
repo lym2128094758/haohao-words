@@ -167,6 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       } else if (e.key === "Escape") {
         setQuickJumpOpen(false);
         setMobileMoreOpen(false);
+        setSettingsOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -238,10 +239,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => {});
-    authStorage.clearToken();
+    authStorage.clearToken({ purgePersonalLocal: true });
     setUser(null);
     router.replace("/");
-    toast.info("已退出登录，当前为访客体验模式");
+    toast.info("已退出登录");
   }, [router, toast]);
 
   const handleRandomizeAvatar = async () => {
@@ -282,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/flashcards", label: "闪卡", icon: Layers, match: (p: string) => p.startsWith("/flashcards") },
     { href: "/ai-memory", label: "剧场", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
     { href: "/search", label: "查词", icon: Search, match: (p: string) => p.startsWith("/search") },
-    { href: "/practice", label: "练习", icon: PenTool, match: (p: string) => p.startsWith("/practice") },
+    { href: "/practice", label: "听写", icon: PenTool, match: (p: string) => p.startsWith("/practice") },
     { href: "/ielts", label: "雅思", icon: GraduationCap, match: (p: string) => p.startsWith("/ielts") || p.startsWith("/answer-prediction") || p.startsWith("/synonym-match") },
     { href: "/guides", label: "文档", icon: BookMarked, match: (p: string) => p.startsWith("/guides") },
     { href: "/study-tools/new-words", label: "错词", icon: Wrench, match: (p: string) => p.startsWith("/study-tools") },
@@ -442,7 +443,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="glass-btn-dark inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white"
                   >
                     <LogIn className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">访客体验 · 登录同步</span>
+                    <span className="hidden sm:inline">登录同步</span>
                     <span className="sm:hidden">登录</span>
                   </Link>
                 </>
@@ -475,7 +476,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={`/login?next=${encodeURIComponent(pathname)}`}
                   className="glass-btn-dark inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-6 text-xs font-medium text-white"
                 >
-                  <LogIn className="h-4 w-4" /> 邮箱验证码一键登录
+                  <LogIn className="h-4 w-4" /> 邮箱验证码登录
                 </Link>
                 <Link
                   href="/etymology"
@@ -608,6 +609,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setSettingsOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="外观主题、字体与发音设置"
             className="glass-popover animate-glass-pop relative max-h-[88vh] w-full max-w-[520px] overflow-y-auto rounded-[30px] p-6 sm:p-7"
             onClick={(e) => e.stopPropagation()}
           >
@@ -936,6 +940,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setQuickJumpOpen(false)}
         >
           <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="快速查词"
             onSubmit={(e) => {
               e.preventDefault();
               const trimmed = quickJumpQ.trim();
@@ -954,8 +961,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <input
                 value={quickJumpQ}
                 onChange={(e) => setQuickJumpQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                    e.stopPropagation();
+                  }
+                }}
                 autoFocus
-                placeholder="输入任意英文单词、专业缩写或中文释义，按回车直达查词…"
+                placeholder="输入英文单词或中文释义，回车查词…"
                 className="h-12 w-full bg-transparent pl-10 pr-20 text-base text-[#111318] outline-none placeholder:text-[#8e8e93]"
               />
               <button

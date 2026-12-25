@@ -37,6 +37,7 @@ import {
 } from "@/lib/ielts-hub-data";
 import { speakWord } from "@/lib/speech";
 import { practiceApi } from "@/lib/api-client";
+import { useApp } from "@/components/AppShell";
 
 type HubTab = "overview" | "sentences" | "writing" | "speaking";
 
@@ -48,25 +49,33 @@ function formatClock(sec: number): string {
 }
 
 export default function IeltsCenterPage() {
+  const { user } = useApp();
+  const draftNamespace = user ? `u${user.id}` : "guest";
   const [tab, setTab] = useState<HubTab>("overview");
 
-  // --- Tab Sentences: Live 12,463-Sentence Explorer inside /ielts ---
+  // --- Tab Sentences: Live Unique Sentence Explorer inside /ielts ---
   const [ieltsTopics, setIeltsTopics] = useState<
     { id: string; name: string; tagline: string; count: number }[]
   >([]);
   const [selectedIeltsTopic, setSelectedIeltsTopic] = useState<string>("all");
   const [sentSearch, setSentSearch] = useState<string>("");
   const [sentItems, setSentItems] = useState<any[]>([]);
-  const [sentTotal, setSentTotal] = useState<number>(12463);
+  const [sentTotal, setSentTotal] = useState<number>(13749);
+  const [sentPoolTotal, setSentPoolTotal] = useState<number>(13749);
   const [sentLoading, setSentLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    if (tab !== "sentences") return;
     practiceApi
       .getSentenceTopics()
-      .then((res) => setIeltsTopics(res.data?.topics || []))
+      .then((res) => {
+        setIeltsTopics(res.data?.topics || []);
+        if (typeof res.data?.total_unique_sentences === "number") {
+          setSentPoolTotal(res.data.total_unique_sentences);
+          setSentTotal((prev) => (prev === 13749 ? res.data.total_unique_sentences : prev));
+        }
+      })
       .catch(() => {});
-  }, [tab]);
+  }, []);
 
   useEffect(() => {
     if (tab !== "sentences") return;
@@ -120,24 +129,37 @@ export default function IeltsCenterPage() {
   const [checkedDiag, setCheckedDiag] = useState<boolean>(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
-  // Load saved draft per prompt
+  // Load saved draft per prompt & user namespace (never overwrites new prompt with stale essay)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const saved = localStorage.getItem(`haohao_ielts_essay_${promptId}`) || "";
+    const nsKey = `haohao_ielts_essay_${draftNamespace}_${promptId}`;
+    const legacyKey = `haohao_ielts_essay_${promptId}`;
+    const saved =
+      localStorage.getItem(nsKey) ??
+      (draftNamespace === "guest" ? localStorage.getItem(legacyKey) : null) ??
+      "";
     setEssay(saved);
     setWriteSecondsLeft(activePrompt.recommendedMinutes * 60);
     setWriteTimerRunning(false);
     setCheckedDiag(false);
     setSelectedTags([]);
-  }, [promptId, activePrompt.recommendedMinutes]);
+  }, [promptId, draftNamespace, activePrompt.recommendedMinutes]);
 
-  // Persist draft cleanly
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      localStorage.setItem(`haohao_ielts_essay_${promptId}`, essay);
-    } catch {}
-  }, [essay, promptId]);
+  const handleEssayChange = (nextVal: string) => {
+    setEssay(nextVal);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(`haohao_ielts_essay_${draftNamespace}_${promptId}`, nextVal);
+      } catch {}
+    }
+    if (
+      !writeTimerRunning &&
+      nextVal.length > 0 &&
+      writeSecondsLeft === activePrompt.recommendedMinutes * 60
+    ) {
+      setWriteTimerRunning(true);
+    }
+  };
 
   useEffect(() => {
     if (!writeTimerRunning) return;
@@ -258,9 +280,9 @@ export default function IeltsCenterPage() {
             {(
               [
                 { id: "overview", label: "总览 & 算分", icon: Calculator },
-                { id: "sentences", label: "1.2万精听句库", icon: Headphones },
-                { id: "writing", label: "写作模拟 (12套)", icon: FileEdit },
-                { id: "speaking", label: "口语题卡 (12套)", icon: Mic },
+                { id: "sentences", label: `精听句库 (${sentPoolTotal.toLocaleString()})`, icon: Headphones },
+                { id: "writing", label: `写作模拟 (${IELTS_WRITING_PROMPTS.length}套)`, icon: FileEdit },
+                { id: "speaking", label: `口语题卡 (${IELTS_SPEAKING_TOPICS.length}套)`, icon: Mic },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -305,9 +327,9 @@ export default function IeltsCenterPage() {
               },
               {
                 href: "/practice?mode=sentence",
-                badge: "8,040 双语句 + 30 场景句",
+                badge: `${sentPoolTotal.toLocaleString()} 句 + 168 精选句`,
                 title: "雅思整句精听 & 语义挖空",
-                desc: "4 类语义挖空（答案/转折/同替/限定）+ 多词等价批改 + 标记精听",
+                desc: "4 类语义挖空（答案/转折/同替/限定）+ 缩写与数字容错判分 + 标记精听",
                 icon: PenTool,
                 tone: "bg-violet-500/12 text-violet-700",
               },
@@ -795,12 +817,7 @@ export default function IeltsCenterPage() {
               <textarea
                 rows={12}
                 value={essay}
-                onChange={(e) => {
-                  setEssay(e.target.value);
-                  if (!writeTimerRunning && e.target.value.length > 0 && writeSecondsLeft === activePrompt.recommendedMinutes * 60) {
-                    setWriteTimerRunning(true);
-                  }
-                }}
+                onChange={(e) => handleEssayChange(e.target.value)}
                 spellCheck={false}
                 placeholder={`在此撰写你的 ${activePrompt.task} 作文（草稿自动保存，按双回车分段，建议至少 ${activePrompt.minWords} 词）…`}
                 className="mt-4 w-full rounded-2xl border border-black/[0.12] bg-white/85 p-4 font-en-display text-[15px] leading-relaxed outline-none focus:border-[#0066d6]"
@@ -839,7 +856,7 @@ export default function IeltsCenterPage() {
                   onClick={() => setCheckedDiag(true)}
                   className="glass-btn-dark inline-flex h-10 items-center gap-1.5 rounded-full px-6 text-xs font-semibold text-white disabled:opacity-45"
                 >
-                  <Sparkles className="h-3.5 w-3.5" /> 一键生成写作结构诊断
+                  <Sparkles className="h-3.5 w-3.5" /> 生成结构诊断
                 </button>
               </div>
             </div>

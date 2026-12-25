@@ -21,6 +21,13 @@ export async function PUT(
       { status: 404 }
     );
   }
+  const vocab = db.personalVocabs.find((v) => v.id === item.vocab_id && v.user_id === user.id);
+  if (!vocab) {
+    return NextResponse.json(
+      { success: false, error: { code: "NOT_FOUND", message: "词条不存在" } },
+      { status: 404 }
+    );
+  }
   const body = await req.json().catch(() => ({}));
   if (typeof body.word === "string" && body.word.trim()) item.word = body.word.trim();
   if (typeof body.phonetic === "string") item.phonetic = body.phonetic.trim();
@@ -42,6 +49,20 @@ export async function DELETE(
     return NextResponse.json(
       { success: false, error: { code: "AUTH_REQUIRED", message: "需要认证令牌" } },
       { status: 401 }
+    );
+  }
+  const item = db.personalWords.find((w) => w.id === id);
+  if (!item) {
+    return NextResponse.json(
+      { success: false, error: { code: "NOT_FOUND", message: "词条不存在" } },
+      { status: 404 }
+    );
+  }
+  const vocab = db.personalVocabs.find((v) => v.id === item.vocab_id && v.user_id === user.id);
+  if (!vocab) {
+    return NextResponse.json(
+      { success: false, error: { code: "NOT_FOUND", message: "词条不存在" } },
+      { status: 404 }
     );
   }
   db.personalWords = db.personalWords.filter((w) => w.id !== id);

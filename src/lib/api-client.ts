@@ -26,25 +26,35 @@ export class LoginRequestError extends Error {
 
 export const authStorage = {
   isLoggedIn: () =>
-    typeof window !== "undefined" &&
-    (localStorage.getItem("isLoggedIn") === "true" || !!localStorage.getItem("token")),
-  getToken: () => (typeof window !== "undefined" ? localStorage.getItem("token") : null),
-  setToken: (token: string | null) => {
+    typeof window !== "undefined" && localStorage.getItem("isLoggedIn") === "true",
+  getToken: () => null as string | null,
+  setToken: (_token: string | null) => {
     if (typeof window === "undefined") return;
-    if (token) localStorage.setItem("token", token);
-    else localStorage.removeItem("token");
+    // Session token is carried exclusively via HttpOnly cookie; purge any legacy localStorage token.
+    localStorage.removeItem("token");
     localStorage.setItem("isLoggedIn", "true");
   },
   setUserPhone: (val: string) => {
     if (typeof window !== "undefined") localStorage.setItem("userPhone", val);
   },
   getUserPhone: () => (typeof window !== "undefined" ? localStorage.getItem("userPhone") : null),
-  clearToken: () => {
+  clearToken: (opts?: { purgePersonalLocal?: boolean }) => {
     if (typeof window === "undefined") return;
     localStorage.removeItem("token");
     localStorage.removeItem("userPhone");
     localStorage.removeItem("isLoggedIn");
-    document.cookie = "auth_token=; Path=/; Max-Age=0; SameSite=Lax";
+    if (opts?.purgePersonalLocal) {
+      localStorage.removeItem("haohao_search_history");
+      localStorage.removeItem("haohao_last_vocab_id");
+      const toRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("haohao_ielts_essay_")) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+    }
   },
   handleAuthExpired: () => {
     authStorage.clearToken();
@@ -138,13 +148,13 @@ export const authApi = {
       body: JSON.stringify({ channel: "email", email: email.trim().toLowerCase() }),
     }),
   completeOtp: (phone: string, code: string, opts: RequestOpts = {}) =>
-    apiRequest<{ success: boolean; data: { token: string; user: any } }>("/auth/otp/complete", {
+    apiRequest<{ success: boolean; data: { token?: string; user: any } }>("/auth/otp/complete", {
       method: "POST",
       body: JSON.stringify({ phone, code }),
       ...opts,
     }),
   completeEmailOtp: (email: string, code: string, opts: RequestOpts = {}) =>
-    apiRequest<{ success: boolean; data: { token: string; user: any } }>("/auth/otp/complete", {
+    apiRequest<{ success: boolean; data: { token?: string; user: any } }>("/auth/otp/complete", {
       method: "POST",
       body: JSON.stringify({ channel: "email", email: email.trim().toLowerCase(), code }),
       ...opts,

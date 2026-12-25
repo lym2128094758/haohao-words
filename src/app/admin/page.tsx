@@ -10,28 +10,42 @@ export default function AdminPage() {
   const toast = useToast();
   const [overview, setOverview] = useState<any>(null);
   const [errorReport, setErrorReport] = useState<any>(null);
+  const [accessError, setAccessError] = useState<string>("");
 
   const loadAll = useCallback(async () => {
+    setAccessError("");
     const [oRes, errRes] = await Promise.all([adminApi.getOverview(), adminApi.getErrors()]);
     setOverview(oRes.data);
     setErrorReport(errRes.data);
   }, []);
 
   useEffect(() => {
-    loadAll().catch((e) => toast.error(e?.message || "系统数据加载失败"));
+    loadAll().catch((e) => {
+      const msg = e?.message || "系统数据加载失败";
+      setAccessError(msg);
+      toast.error(msg);
+    });
   }, [loadAll, toast]);
 
   return (
     <main className="mx-auto w-full space-y-6 px-4 pb-20 pt-6 sm:px-6 lg:px-8 2xl:px-10">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-          <Settings className="h-5 w-5" /> 系统管理（运行概览与日志监控）
+          <Settings className="h-5 w-5" /> 系统管理
         </h1>
         <p className="mt-1 text-xs text-[#696a6d]">
-          全站所有词库与功能已完全开放免会员使用；原会员模块已备份至{" "}
-          <code>backup/membership-feature/</code>。
+          查看站点账号概览、学习活跃片段与前端异常上报。
         </p>
       </div>
+
+      {accessError && (
+        <section className="glass-panel rounded-[26px] p-8 text-center">
+          <p className="text-sm font-semibold text-[#101113]">{accessError}</p>
+          <p className="mt-1.5 text-xs text-[#696a6d]">
+            仅管理员账号可查看此页面数据。
+          </p>
+        </section>
+      )}
 
       {overview && (
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">

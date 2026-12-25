@@ -6,6 +6,8 @@ import { getSmtpConfig, sendOtpEmail } from "@/lib/mailer";
 declare global {
   // eslint-disable-next-line no-var
   var __haohaoOtpHourlyLog: Map<string, number[]> | undefined;
+  // eslint-disable-next-line no-var
+  var __haohaoOtpIpHourlyLog: Map<string, number[]> | undefined;
 }
 
 function getHourlyStore(): Map<string, number[]> {
@@ -13,6 +15,22 @@ function getHourlyStore(): Map<string, number[]> {
     globalThis.__haohaoOtpHourlyLog = new Map();
   }
   return globalThis.__haohaoOtpHourlyLog;
+}
+
+function getIpHourlyStore(): Map<string, number[]> {
+  if (!globalThis.__haohaoOtpIpHourlyLog) {
+    globalThis.__haohaoOtpIpHourlyLog = new Map();
+  }
+  return globalThis.__haohaoOtpIpHourlyLog;
+}
+
+function extractClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) {
+    const first = xff.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get("x-real-ip")?.trim() || "local";
 }
 
 export async function POST(req: NextRequest) {
@@ -62,6 +80,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const clientIp = extractClientIp(req);
+  const ipStore = getIpHourlyStore();
+  const ipRecent = (ipStore.get(clientIp) || []).filter((t) => now - t < 3600_000);
+  if (ipRecent.length >= 20) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: "OTP_IP_LIMIT", message: "当前网络请求验证码过于频繁，请稍后再试" },
+      },
+      { status: 429 }
+    );
+  }
+
   const hourlyStore = getHourlyStore();
   const recent = (hourlyStore.get(account) || []).filter((t) => now - t < 3600_000);
   if (recent.length >= 8) {
@@ -94,6 +125,8 @@ export async function POST(req: NextRequest) {
 
   recent.push(now);
   hourlyStore.set(account, recent);
+  ipRecent.push(now);
+  ipStore.set(clientIp, ipRecent);
 
   db.otps[account] = {
     code,
