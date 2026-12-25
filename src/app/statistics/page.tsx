@@ -11,11 +11,16 @@ import {
   Clock,
   Flame,
   GraduationCap,
+  Headphones,
   Layers,
+  PenTool,
+  Sparkles,
   Trophy,
 } from "lucide-react";
-import { flashcardsApi, statisticsApi } from "@/lib/api-client";
+import { useRouter } from "next/navigation";
+import { flashcardsApi, statisticsApi, studyToolsApi } from "@/lib/api-client";
 import { DailyGoalRingCard } from "@/components/DailyGoalRingCard";
+import { useToast } from "@/components/ToastProvider";
 
 type RangePreset = "7d" | "14d" | "30d" | "90d" | "custom";
 
@@ -25,12 +30,52 @@ function formatDateOffset(daysAgo: number): string {
 }
 
 export default function StatisticsPage() {
+  const router = useRouter();
+  const toast = useToast();
   const [overview, setOverview] = useState<any>(null);
   const [daily, setDaily] = useState<any[]>([]);
   const [rangeSummary, setRangeSummary] = useState<any>(null);
   const [fsrsStats, setFsrsStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [rangeLoading, setRangeLoading] = useState(false);
+  const [launchingWeekly, setLaunchingWeekly] = useState(false);
+
+  const launchWeeklyWeakReview = async () => {
+    setLaunchingWeekly(true);
+    try {
+      const res = await studyToolsApi.getWrongWords();
+      const allWrong = res.data || [];
+      if (!allWrong.length) {
+        toast.info("近 7 天暂无错词记录，已为你跳转到期闪卡复习");
+        router.push("/flashcards?source=due");
+        return;
+      }
+      const cutoff = Date.now() - 7 * 86400 * 1000;
+      const recent7d = allWrong.filter(
+        (w: any) => w.last_wrong_at && Date.parse(w.last_wrong_at) >= cutoff
+      );
+      const picked = (recent7d.length >= 5 ? recent7d : allWrong).slice(0, 25);
+      const payload = {
+        label:
+          recent7d.length >= 5
+            ? `近 7 天薄弱词综合复盘（${picked.length} 词）`
+            : `高频错词综合复盘（${picked.length} 词）`,
+        words: picked.map((w: any, idx: number) => ({
+          id: typeof w.word_id === "number" ? w.word_id : 950000 + idx,
+          word: w.word,
+          phonetic: w.phonetic || "",
+          meaning: w.meaning || "",
+          vocabulary_id: w.vocabulary_id || "",
+        })),
+      };
+      sessionStorage.setItem("haohao_practice_custom_words_handoff", JSON.stringify(payload));
+      router.push("/practice?source=handoff");
+    } catch {
+      toast.error("获取近 7 天薄弱词失败，请稍后重试");
+    } finally {
+      setLaunchingWeekly(false);
+    }
+  };
 
   const [rangePreset, setRangePreset] = useState<RangePreset>("90d");
   const [startDate, setStartDate] = useState<string>(() => formatDateOffset(89));
@@ -114,6 +159,46 @@ export default function StatisticsPage() {
         serverTodaySentences={overview?.today_sentences_count || 0}
         serverStreakDays={overview?.streak_days || 0}
       />
+
+      {/* 7-Day Weak-Items Mixed Review Launcher */}
+      {overview && (
+        <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-[26px] p-5 sm:p-6">
+          <div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#bd541d]" />
+              <h2 className="text-sm font-semibold text-[#101113]">近 7 天薄弱项一键综合复盘</h2>
+            </div>
+            <p className="mt-1 text-xs text-[#696a6d]">
+              当前累计错词 <strong className="text-[#101113]">{overview.wrong_words_count || 0}</strong> 个 ·
+              精听错句 <strong className="text-[#101113]">{overview.wrong_sentences_count || 0}</strong> 句 ·
+              到期闪卡 <strong className="text-[#101113]">{fsrsStats?.due_now_total || 0}</strong> 张
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={launchingWeekly}
+              onClick={launchWeeklyWeakReview}
+              className="glass-btn-dark inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-medium text-white disabled:opacity-50"
+            >
+              <PenTool className="h-3.5 w-3.5" />
+              {launchingWeekly ? "正在汇总薄弱词…" : "一键复盘近 7 天错词"}
+            </button>
+            <Link
+              href="/practice?mode=sentence&source=wrong_sentences"
+              className="glass-pill-blue inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#1759a8]"
+            >
+              <Headphones className="h-3.5 w-3.5" /> 复刷精听错句
+            </Link>
+            <Link
+              href="/flashcards?source=due"
+              className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#101113]"
+            >
+              <Layers className="h-3.5 w-3.5 text-violet-600" /> 清空到期闪卡
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* KPI Cards */}
       {overview && (

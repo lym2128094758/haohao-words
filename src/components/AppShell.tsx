@@ -19,6 +19,7 @@ import {
   Gauge,
   GraduationCap,
   Grid2x2,
+  Keyboard,
   Layers,
   LogIn,
   LogOut,
@@ -56,6 +57,7 @@ import { AvatarSvg, BrandLogo } from "./AvatarSvg";
 import { useToast } from "./ToastProvider";
 import { SelectionLookupPopover } from "./SelectionLookupPopover";
 import { FocusPomodoroPopover } from "./FocusPomodoroPopover";
+import { ShortcutCheatsheetModal } from "./ShortcutCheatsheetModal";
 import { downloadLocalBackupJson, restoreLocalBackupJson } from "@/lib/local-backup";
 
 interface AppUser {
@@ -138,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [myMenuOpen, setMyMenuOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
   const myMenuRef = useRef<HTMLDivElement | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [quickJumpQ, setQuickJumpQ] = useState("");
@@ -173,11 +176,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setQuickJumpOpen((v) => !v);
+      } else if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = document.activeElement as HTMLElement | null;
+        const inField =
+          el &&
+          (el.tagName === "INPUT" ||
+            el.tagName === "TEXTAREA" ||
+            el.tagName === "SELECT" ||
+            el.isContentEditable);
+        if (!inField) {
+          e.preventDefault();
+          setShortcutModalOpen((v) => !v);
+        }
       } else if (e.key === "Escape") {
         setQuickJumpOpen(false);
         setMobileMoreOpen(false);
         setSettingsOpen(false);
         setMyMenuOpen(false);
+        setShortcutModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -452,7 +468,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShortcutModalOpen(true)}
+                title="全站快捷键速查 (?)"
+                aria-label="全站快捷键速查"
+                className="glass-pill hidden h-8 w-8 items-center justify-center rounded-full text-[#52525b] hover:text-[#101113] xl:inline-flex"
+              >
+                <Keyboard className="h-3.5 w-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1148,6 +1173,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
       {/* Global Double-Click / Selection Quick Word Lookup Popover */}
       <SelectionLookupPopover />
+
+      {/* Global ? Keyboard Shortcut Cheatsheet */}
+      <ShortcutCheatsheetModal
+        open={shortcutModalOpen}
+        onClose={() => setShortcutModalOpen(false)}
+      />
     </AppContext.Provider>
   );
 }

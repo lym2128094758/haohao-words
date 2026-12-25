@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   Check,
   Compass,
+  FolderPlus,
   Layers,
   Loader2,
   MessageCircleQuestion,
   Moon,
+  PenTool,
   RefreshCw,
   Send,
   Sparkles,
@@ -16,7 +19,8 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { etymologyApi } from "@/lib/api-client";
+import { etymologyApi, personalVocabApi } from "@/lib/api-client";
+import { useApp } from "./AppShell";
 import { speakWord } from "@/lib/speech";
 import { RichMarkdown } from "./RichMarkdown";
 import { useToast } from "./ToastProvider";
@@ -112,6 +116,9 @@ export function EtymologyCardView({
   compact = false,
 }: EtymologyCardViewProps) {
   const toast = useToast();
+  const router = useRouter();
+  const { user } = useApp();
+  const [savingFamilyVocab, setSavingFamilyVocab] = useState(false);
   const [savingBm, setSavingBm] = useState(false);
   const [syncingFsrs, setSyncingFsrs] = useState(false);
 
@@ -456,24 +463,105 @@ export function EtymologyCardView({
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> 正在检索 125,762 词库同根词…
                 </div>
               ) : rootFamilyData?.words?.length ? (
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {rootFamilyData.words.map((w) => (
+                <div className="mt-2.5 space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {rootFamilyData.words.map((w) => (
+                      <button
+                        key={w.word}
+                        type="button"
+                        onClick={() => onSelectCognate?.(w.word)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${
+                          dark
+                            ? "border-[#363829] bg-[#1f2118] text-[#f2eee1] hover:border-[#d4a34c]"
+                            : "glass-pill text-[#101113] hover:border-[#007aff]/50"
+                        }`}
+                      >
+                        <strong className="font-editorial">{w.word}</strong>
+                        <span className={dark ? "text-[#a8a491]" : "text-[#6e6e73]"}>
+                          {w.meaning.split(/[；;]/)[0].slice(0, 14)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 1-Click Batch Practice & Save Whole Root Family */}
+                  <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5">
                     <button
-                      key={w.word}
                       type="button"
-                      onClick={() => onSelectCognate?.(w.word)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${
+                      onClick={() => {
+                        const familyList = [
+                          {
+                            id: wordId || 960000,
+                            word: entry.word,
+                            phonetic: entry.phonetic || "",
+                            meaning: entry.meaning || "",
+                          },
+                          ...rootFamilyData.words.map((w, idx) => ({
+                            id: typeof (w as any).id === "number" ? (w as any).id : 960001 + idx,
+                            word: w.word,
+                            phonetic: (w as any).phonetic || "",
+                            meaning: w.meaning || "",
+                          })),
+                        ];
+                        try {
+                          sessionStorage.setItem(
+                            "haohao_practice_custom_words_handoff",
+                            JSON.stringify({
+                              label: `词根「${selectedMorpheme}」同根词家族（${familyList.length} 词）`,
+                              words: familyList,
+                            })
+                          );
+                        } catch {}
+                        router.push("/practice?source=handoff");
+                      }}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0066d6] px-3.5 text-[11px] font-semibold text-white hover:brightness-110"
+                    >
+                      <PenTool className="h-3 w-3" /> 整族开练听写（{rootFamilyData.words.length + 1} 词）
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingFamilyVocab}
+                      onClick={async () => {
+                        if (!user) {
+                          toast.info("登录后可将同根词族一键收入个人自建词库");
+                          return;
+                        }
+                        setSavingFamilyVocab(true);
+                        try {
+                          const vocabName = `词根「${selectedMorpheme}」家族`;
+                          const listRes = await personalVocabApi.list();
+                          let target = (listRes.data || []).find((v: any) => v.name === vocabName);
+                          if (!target) {
+                            const created = await personalVocabApi.create(
+                              vocabName,
+                              `共享词根 ${selectedMorpheme} 的同根高频衍生词`
+                            );
+                            target = created.data;
+                          }
+                          const lines = [
+                            `${entry.word} | ${entry.meaning}`,
+                            ...rootFamilyData.words.map((w) => `${w.word} | ${w.meaning}`),
+                          ].join("\n");
+                          const imp = await personalVocabApi.importText(target.id, lines);
+                          toast.success(
+                            `已将 ${imp.data?.imported || rootFamilyData.words.length + 1} 个同根词收入「${vocabName}」`
+                          );
+                        } catch (e: any) {
+                          toast.error(e?.message || "导入自建词库失败");
+                        } finally {
+                          setSavingFamilyVocab(false);
+                        }
+                      }}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-medium transition disabled:opacity-50 ${
                         dark
-                          ? "border-[#363829] bg-[#1f2118] text-[#f2eee1] hover:border-[#d4a34c]"
-                          : "glass-pill text-[#101113] hover:border-[#007aff]/50"
+                          ? "border border-[#3c3e2c] bg-[#1f2118] text-[#e5be73] hover:border-[#d4a34c]"
+                          : "glass-pill text-[#101113]"
                       }`}
                     >
-                      <strong className="font-editorial">{w.word}</strong>
-                      <span className={dark ? "text-[#a8a491]" : "text-[#6e6e73]"}>
-                        {w.meaning.split(/[；;]/)[0].slice(0, 14)}
-                      </span>
+                      <FolderPlus className="h-3 w-3" />
+                      {savingFamilyVocab ? "正在入库…" : "整族收入自建词库"}
                     </button>
-                  ))}
+                  </div>
                 </div>
               ) : (
                 <p className={`mt-2 text-xs ${dark ? "text-[#8e8b77]" : "text-[#6e6e73]"}`}>

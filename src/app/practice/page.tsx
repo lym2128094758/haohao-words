@@ -361,6 +361,11 @@ function PracticeInner() {
   useEffect(() => {
     setCustomHistory(loadCustomArticleHistory());
     if (typeof window === "undefined") return;
+    if (initialSource === "wrong_sentences") {
+      setMode("sentence");
+      setSentenceSourceTab("wrong_sentences");
+      return;
+    }
     if (initialSource === "custom") {
       setMode("sentence");
       setSentenceSourceTab("custom");
@@ -712,6 +717,27 @@ function PracticeInner() {
       resumeErrorDraft(activeDraft);
     }
   }, [initialSource, activeDraft, sessionId, resumeErrorDraft]);
+
+  // Auto-launch one-shot handoff word batches from /etymology root family or /statistics 7-day weak review
+  useEffect(() => {
+    if (initialSource !== "handoff" || sessionId || autoLaunchedDraftRef.current) return;
+    if (typeof window === "undefined") return;
+    try {
+      const raw = sessionStorage.getItem("haohao_practice_custom_words_handoff");
+      if (!raw) return;
+      sessionStorage.removeItem("haohao_practice_custom_words_handoff");
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.words) && parsed.words.length > 0) {
+        autoLaunchedDraftRef.current = true;
+        launchSessionWithWords({
+          list: parsed.words,
+          vocabTag: "__handoff__",
+          label: String(parsed.label || `专项词单听写（${parsed.words.length} 词）`),
+          overrideMode: "dictation",
+        });
+      }
+    } catch {}
+  }, [initialSource, sessionId, launchSessionWithWords]);
 
   // Start a specific chapter (with resume or restart)
   const startChapterSession = useCallback(
