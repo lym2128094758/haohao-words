@@ -395,6 +395,33 @@ export const studyToolsApi = {
     apiRequest(`/study-tools/wrong-sentences?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+  syncWrongSentencesToVocab: (payload: {
+    vocab_id?: string;
+    items?: {
+      word?: string;
+      phonetic?: string;
+      meaning?: string;
+      sentence: string;
+      translation?: string;
+      wrong_count?: number;
+    }[];
+  }) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        vocab_id: string;
+        vocab_name: string;
+        added_count: number;
+        skipped_count: number;
+        total_in_vocab: number;
+        added_words: string[];
+        flashcard_url: string;
+        vocab_url: string;
+      };
+    }>("/study-tools/wrong-sentences/sync-vocab", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const practiceApi = {

@@ -2223,6 +2223,8 @@ function PracticeInner() {
                     items={wrongSentences}
                     accent={cfg.accent}
                     playSpeed={cfg.playSpeed}
+                    isLoggedIn={Boolean(user)}
+                    personalVocabs={personalVocabs}
                     subModeLabel={
                       sentenceSubMode === "recite"
                         ? "看中文默写"
@@ -2233,6 +2235,7 @@ function PracticeInner() {
                         : "标记精听"
                     }
                     onRemove={removeWrongSentence}
+                    onSynced={() => loadMeta()}
                     onPracticeAll={async (items) => {
                       const list = items.map((s, idx) => ({
                         id: 970000 + idx,
