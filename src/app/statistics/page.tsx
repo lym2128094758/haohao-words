@@ -15,6 +15,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { flashcardsApi, statisticsApi } from "@/lib/api-client";
+import { DailyGoalRingCard } from "@/components/DailyGoalRingCard";
 
 type RangePreset = "7d" | "14d" | "30d" | "90d" | "custom";
 
@@ -106,6 +107,13 @@ export default function StatisticsPage() {
           自动汇总有效学习专注时长、自定义日期区间趋势、FSRS 复习预测与全部 24 本词库掌握进度。
         </p>
       </div>
+
+      {/* Daily Goal Progress Ring & Streak */}
+      <DailyGoalRingCard
+        serverTodayWords={overview?.today_words_count || 0}
+        serverTodaySentences={overview?.today_sentences_count || 0}
+        serverStreakDays={overview?.streak_days || 0}
+      />
 
       {/* KPI Cards */}
       {overview && (

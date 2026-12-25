@@ -27,10 +27,12 @@ import {
   etymologyApi,
   flashcardsApi,
   practiceApi,
+  statisticsApi,
   studyToolsApi,
   vocabApi,
 } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
+import { DailyGoalRingCard } from "@/components/DailyGoalRingCard";
 
 export default function HomePage() {
   const router = useRouter();
@@ -50,6 +52,7 @@ export default function HomePage() {
   const [dailyEtym, setDailyEtym] = useState<any>(null);
   const [wrongDraft, setWrongDraft] = useState<any>(null);
   const [practiceSummary, setPracticeSummary] = useState<any>(null);
+  const [statsOverview, setStatsOverview] = useState<any>(null);
 
   const loadCatalog = useCallback(() => {
     setLoading(true);
@@ -87,6 +90,10 @@ export default function HomePage() {
     practiceApi
       .getStatistics()
       .then((r) => setPracticeSummary(r.data || null))
+      .catch(() => {});
+    statisticsApi
+      .getOverview()
+      .then((r) => setStatsOverview(r.data || null))
       .catch(() => {});
   }, [loadCatalog]);
 
@@ -280,6 +287,16 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      {/* Today's Daily Goal Progress Rings & Streak */}
+      <div className="mt-5">
+        <DailyGoalRingCard
+          compact
+          serverTodayWords={statsOverview?.today_words_count || 0}
+          serverTodaySentences={statsOverview?.today_sentences_count || 0}
+          serverStreakDays={statsOverview?.streak_days || 0}
+        />
+      </div>
 
       {/* Today's 10-Minute Study Flow Bento Strip */}
       <section className="mt-5 grid gap-3.5 lg:grid-cols-3">

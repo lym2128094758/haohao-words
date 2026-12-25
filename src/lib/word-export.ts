@@ -266,3 +266,154 @@ export function openPrintableDictationSheet(
   w.document.close();
   return true;
 }
+
+export interface ExportSentenceItem {
+  sentence: string;
+  translation?: string;
+  word?: string;
+  reasons?: string[];
+  wrong_count?: number;
+}
+
+/**
+ * Export wrong / curated sentences as an Anki-ready .tsv deck.
+ * Front: Chinese meaning + optional core-word cue; Back: Full English sentence.
+ */
+export function exportSentenceListAnkiTsv(
+  items: ExportSentenceItem[],
+  filenameBase: string
+): void {
+  if (!items.length) return;
+  const cleanTab = (s: string) => String(s || "").replace(/[\t\r\n]+/g, " ").trim();
+  const lines = [
+    "#separator:tab",
+    "#html:true",
+    "#columns:Front\tBack\tTags",
+    ...items.map((item) => {
+      const front = `${escapeHtml(cleanTab(item.translation || "请听写/默写对应英文句子"))}${
+        item.word
+          ? `<br><span style="color:#0066d6;font-size:12px">核心词提示：${escapeHtml(cleanTab(item.word))}</span>`
+          : ""
+      }`;
+      const back = `<b>${escapeHtml(cleanTab(item.sentence))}</b>${
+        item.reasons?.length
+          ? `<br><span style="color:#b45309;font-size:12px">归因：${escapeHtml(item.reasons.join(" · "))}</span>`
+          : ""
+      }`;
+      return `${front}\t${back}\thaohao_sentences`;
+    }),
+  ];
+  triggerDownload(
+    lines.join("\n"),
+    `${sanitizeFilename(filenameBase)}_anki.tsv`,
+    "text/tab-separated-values;charset=utf-8"
+  );
+}
+
+/**
+ * Open a clean A4 Printable Bilingual Sentence Dictation Sheet
+ * (Page 1: Chinese prompts + double writing lines; Page 2: English Answer Key).
+ */
+export function openPrintableSentenceSheet(
+  items: ExportSentenceItem[],
+  title: string
+): boolean {
+  if (!items.length || typeof window === "undefined") return false;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const testBlocks = items
+    .map(
+      (item, idx) => `
+      <div class="sent-item">
+        <div class="sent-prompt">
+          <span class="num">${idx + 1}.</span>
+          <span>${escapeHtml(item.translation || "（听音默写完整英文句子）")}</span>
+          ${item.word ? `<span class="cue">关键词：${escapeHtml(item.word)}</span>` : ""}
+        </div>
+        <div class="write-line"></div>
+        <div class="write-line"></div>
+      </div>`
+    )
+    .join("");
+
+  const answerBlocks = items
+    .map(
+      (item, idx) => `
+      <div class="ans-item">
+        <div><span class="num">${idx + 1}.</span> <strong>${escapeHtml(item.sentence)}</strong></div>
+        ${item.translation ? `<div class="ans-cn">${escapeHtml(item.translation)}</div>` : ""}
+      </div>`
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)} - 句子默写卷</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #111827; margin: 0; padding: 24px; background: #f3f4f6; }
+    .toolbar { max-width: 820px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .toolbar button { background: #111827; color: #fff; border: none; border-radius: 999px; padding: 9px 20px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .sheet { max-width: 820px; margin: 0 auto 24px; background: #fff; padding: 32px 36px; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.06); }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111827; padding-bottom: 12px; margin-bottom: 18px; }
+    .header h1 { margin: 0; font-size: 20px; }
+    .meta { font-size: 12px; color: #4b5563; display: flex; gap: 16px; }
+    .sent-item { margin-bottom: 16px; page-break-inside: avoid; }
+    .sent-prompt { font-size: 13px; line-height: 1.5; margin-bottom: 6px; }
+    .num { font-family: ui-monospace, monospace; font-weight: 700; color: #374151; margin-right: 4px; }
+    .cue { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 11px; }
+    .write-line { border-bottom: 1px solid #475569; height: 24px; width: 100%; }
+    .ans-item { padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 13.5px; line-height: 1.5; page-break-inside: avoid; }
+    .ans-cn { font-size: 12px; color: #4b5563; margin-top: 2px; padding-left: 20px; }
+    .page-break { page-break-before: always; break-before: page; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none; }
+      .sheet { box-shadow: none; border-radius: 0; margin: 0; padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span style="font-size:13px;color:#52525b">共 ${items.length} 句 · 第 1 页为手写默写卷，第 2 页为标准英文答案</span>
+    <button onclick="window.print()">打印 / 另存为 PDF</button>
+  </div>
+  <section class="sheet">
+    <div class="header">
+      <div>
+        <h1>${escapeHtml(title)} · 精听错句默写卷</h1>
+        <div style="font-size:11px;color:#64748b;margin-top:4px">好好记单词 · 整句手写巩固</div>
+      </div>
+      <div class="meta">
+        <span>日期：${today}</span>
+        <span>句数：${items.length} 句</span>
+        <span>得分：_____ / ${items.length}</span>
+      </div>
+    </div>
+    ${testBlocks}
+  </section>
+  <section class="sheet page-break">
+    <div class="header">
+      <div>
+        <h1>${escapeHtml(title)} · 标准核对答案</h1>
+        <div style="font-size:11px;color:#64748b;margin-top:4px">默写完成后红笔逐词订正</div>
+      </div>
+      <div class="meta">
+        <span>日期：${today}</span>
+        <span>共 ${items.length} 句</span>
+      </div>
+    </div>
+    ${answerBlocks}
+  </section>
+</body>
+</html>`;
+
+  const w = window.open("", "_blank");
+  if (!w) return false;
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  return true;
+}

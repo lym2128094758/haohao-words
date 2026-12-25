@@ -29,6 +29,7 @@ import { useApp } from "@/components/AppShell";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
+import { READER_HANDOFF_KEY, saveCustomArticleHistory } from "@/lib/daily-goal";
 
 const SAMPLE_PASSAGES: { id: string; label: string; text: string }[] = [
   {
@@ -305,15 +306,39 @@ export default function ArticleReaderPage() {
             </label>
           </div>
 
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => runExtract()}
-            className="glass-btn-dark inline-flex h-10 items-center gap-2 rounded-full px-6 text-xs font-medium text-white disabled:opacity-50"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            智能提取本篇生词
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={!text.trim()}
+              onClick={() => {
+                const clean = text.trim();
+                if (!clean) return;
+                const estCount = clean
+                  .split(/(?<=[.!?])\s+|\r?\n+/)
+                  .filter((s) => s.trim().split(/\s+/).length >= 3).length;
+                saveCustomArticleHistory(clean, Math.max(1, estCount));
+                try {
+                  sessionStorage.setItem(
+                    READER_HANDOFF_KEY,
+                    JSON.stringify({ text: clean, savedAt: Date.now() })
+                  );
+                } catch {}
+                router.push("/practice?mode=sentence&source=custom");
+              }}
+              className="glass-pill-blue inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-medium text-[#1759a8] disabled:opacity-45"
+            >
+              <Headphones className="h-4 w-4" /> 送去逐句精听
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => runExtract()}
+              className="glass-btn-dark inline-flex h-10 items-center gap-2 rounded-full px-6 text-xs font-medium text-white disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              智能提取本篇生词
+            </button>
+          </div>
         </div>
       </section>
 

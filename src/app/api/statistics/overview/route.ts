@@ -33,21 +33,49 @@ export async function GET(req: NextRequest) {
     userSegments.length > 0 || userPractices.length > 0 ? 1 : 0
   );
 
-  // Active days set for streak calculation
+  // Active days set for streak calculation (only real activity counts; streak stays alive if yesterday was active)
   const daySet = new Set<string>();
   const toDay = (iso: string) => new Date(Date.parse(iso) + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  const todayStr = toDay(new Date().toISOString());
+  const yesterdayStr = toDay(new Date(Date.now() - 86400 * 1000).toISOString());
+
+  let todayWordsCount = 0;
+  let todaySentencesCount = 0;
+
   for (const s of userSegments) daySet.add(toDay(s.started_at));
-  for (const p of userPractices) daySet.add(toDay(p.completed_at || p.started_at));
-  for (const e of db.studyEvents || []) {
-    if (e.user_id === user.id) daySet.add(toDay(e.ts));
+  for (const p of userPractices) {
+    const pDay = toDay(p.completed_at || p.started_at);
+    daySet.add(pDay);
+    if (pDay === todayStr) {
+      if (p.practice_type === "sentence") {
+        todaySentencesCount += p.total_questions || (p.correct_answers + p.wrong_answers) || 0;
+      } else {
+        todayWordsCount += p.total_questions || (p.correct_answers + p.wrong_answers) || 0;
+      }
+    }
   }
-  daySet.add(toDay(new Date().toISOString()));
+  for (const e of db.studyEvents || []) {
+    if (e.user_id === user.id) {
+      const eDay = toDay(e.ts);
+      daySet.add(eDay);
+      if (eDay === todayStr) todayWordsCount += 1;
+    }
+  }
+  for (const log of db.fsrsReviewLogs || []) {
+    if (log.user_id === user.id && !log.undone_at) {
+      const lDay = toDay(log.reviewed_at);
+      daySet.add(lDay);
+      if (lDay === todayStr) todayWordsCount += 1;
+    }
+  }
 
   let streak = 0;
-  let cursor = Date.now() + 8 * 3600 * 1000;
-  while (daySet.has(new Date(cursor).toISOString().slice(0, 10))) {
-    streak++;
-    cursor -= 86400 * 1000;
+  if (daySet.has(todayStr) || daySet.has(yesterdayStr)) {
+    let cursor = Date.now() + 8 * 3600 * 1000 - (daySet.has(todayStr) ? 0 : 86400 * 1000);
+    while (daySet.has(new Date(cursor).toISOString().slice(0, 10))) {
+      streak++;
+      cursor -= 86400 * 1000;
+    }
   }
 
   const booksProgress = getVocabularyBooks().map((book) => {
@@ -76,6 +104,9 @@ export async function GET(req: NextRequest) {
       learning_words: learning,
       new_words_count: (db.newWords[String(user.id)] || []).length,
       wrong_words_count: db.wrongWords.filter((w) => w.user_id === user.id).length,
+      wrong_sentences_count: (db.wrongSentences || []).filter((s) => s.user_id === user.id).length,
+      today_words_count: todayWordsCount,
+      today_sentences_count: todaySentencesCount,
       practice_sessions: userPractices.length,
       total_focus_minutes: totalMinutes,
       streak_days: streak,

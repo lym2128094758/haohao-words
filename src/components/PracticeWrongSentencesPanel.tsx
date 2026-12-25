@@ -1,9 +1,13 @@
 "use client";
 
 import React from "react";
-import { Play, Trash2, Volume2 } from "lucide-react";
+import { Download, Play, Printer, Trash2, Volume2 } from "lucide-react";
 import { FAILURE_ATTRIBUTION_META } from "@/lib/sentence-dictation";
 import { speakWord } from "@/lib/speech";
+import {
+  exportSentenceListAnkiTsv,
+  openPrintableSentenceSheet,
+} from "@/lib/word-export";
 
 export interface WrongSentenceItem {
   id: string;
@@ -55,13 +59,31 @@ export default function PracticeWrongSentencesPanel({
         <p className="text-xs text-[#52525b]">
           已自动收录 <strong className="text-[#bd541d]">{items.length}</strong> 条薄弱精听句（按最近出错排序）
         </p>
-        <button
-          type="button"
-          onClick={() => onPracticeAll(items)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#bd541d] px-4 text-xs font-medium text-white shadow-xs hover:brightness-110"
-        >
-          <Play className="h-3.5 w-3.5" /> 立刻复刷全部 {items.length} 句（{subModeLabel}）
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openPrintableSentenceSheet(items, "精听错句本")}
+            className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[#101113]"
+            title="生成 A4 纸笔双语默写卷与标准答案"
+          >
+            <Printer className="h-3.5 w-3.5 text-[#0066d6]" /> 打印默写卷
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSentenceListAnkiTsv(items, "精听错句本")}
+            className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[#101113]"
+            title="导出 Anki 卡片 (.tsv)"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-600" /> 导出 Anki
+          </button>
+          <button
+            type="button"
+            onClick={() => onPracticeAll(items)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#bd541d] px-4 text-xs font-medium text-white shadow-xs hover:brightness-110"
+          >
+            <Play className="h-3.5 w-3.5" /> 复刷全部 {items.length} 句（{subModeLabel}）
+          </button>
+        </div>
       </div>
 
       <div className="max-h-[300px] space-y-2 overflow-y-auto pr-1">

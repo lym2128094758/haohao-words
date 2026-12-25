@@ -63,6 +63,14 @@ import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 import type { WrongSentenceItem } from "@/components/PracticeWrongSentencesPanel";
+import {
+  CustomSentenceHistoryItem,
+  deleteCustomArticleHistory,
+  loadCustomArticleHistory,
+  READER_HANDOFF_KEY,
+  recordLocalStudyIncrement,
+  saveCustomArticleHistory,
+} from "@/lib/daily-goal";
 
 const PracticeSummarySheet = dynamic(() => import("@/components/PracticeSummarySheet"), {
   ssr: false,
@@ -214,6 +222,7 @@ function PracticeInner() {
   const [selectedTopicId, setSelectedTopicId] = useState<string>("all");
   const [topicSearchQ, setTopicSearchQ] = useState<string>("");
   const [customArticleText, setCustomArticleText] = useState<string>("");
+  const [customHistory, setCustomHistory] = useState<CustomSentenceHistoryItem[]>([]);
   const [sentenceBookId, setSentenceBookId] = useState<string>("ielts-high");
   const [sentenceBookScope, setSentenceBookScope] = useState<"chapter" | "random">("chapter");
   const [sentenceChapterIdx, setSentenceChapterIdx] = useState<number>(1);
@@ -328,6 +337,27 @@ function PracticeInner() {
   }, []);
 
   useEffect(() => subscribeSpeechState(setSpeechState), []);
+
+  // Load saved custom sentence history & consume one-shot handoff from /reader
+  useEffect(() => {
+    setCustomHistory(loadCustomArticleHistory());
+    if (typeof window === "undefined") return;
+    if (initialSource === "custom") {
+      setMode("sentence");
+      setSentenceSourceTab("custom");
+      try {
+        const raw = sessionStorage.getItem(READER_HANDOFF_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.text) {
+            setCustomArticleText(String(parsed.text));
+            toast.success("已导入外刊原文，点下方按钮立即逐句精听");
+          }
+          sessionStorage.removeItem(READER_HANDOFF_KEY);
+        }
+      } catch {}
+    }
+  }, [initialSource, toast]);
 
   // Load Wrong Sentences Book (server-backed when logged in, localStorage for guests)
   const loadWrongSentences = useCallback(async () => {
@@ -831,6 +861,7 @@ function PracticeInner() {
       return;
     }
 
+    setCustomHistory(saveCustomArticleHistory(raw, parsed.length));
     setClozeAnswers({});
     setLabelAttributions([]);
     setLabelSessionLog([]);
@@ -1101,6 +1132,8 @@ function PracticeInner() {
           payload,
         },
       ]);
+
+      recordLocalStudyIncrement(mode === "sentence" ? "sentence" : "word", 1);
 
       if (!ok && mode === "sentence" && current.example) {
         recordWrongSentence(current, sentenceSubMode === "label" ? [...labelAttributions] : []);
@@ -2157,8 +2190,46 @@ function PracticeInner() {
                       onClick={startCustomArticleSession}
                       className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white"
                     >
-                      一键自动断句并立即开始精听 / 挖空
+                      自动断句并立即开始精听 / 挖空
                     </button>
+                    {customHistory.length > 0 && (
+                      <div className="space-y-2 border-t border-black/[0.06] pt-3">
+                        <p className="text-[11px] font-medium text-[#696a6d]">
+                          最近保存的自定义精听材料（最多 5 篇，点击加载）
+                        </p>
+                        <div className="space-y-1.5">
+                          {customHistory.map((item) => (
+                            <div
+                              key={item.id}
+                              className="glass-subcard flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomArticleText(item.text);
+                                  toast.info(`已载入：${item.title}`);
+                                }}
+                                className="min-w-0 flex-1 text-left"
+                              >
+                                <p className="truncate font-medium text-[#101113] hover:text-[#0066d6]">
+                                  {item.title}
+                                </p>
+                                <p className="text-[10px] text-[#8e8e93]">
+                                  约 {item.sentenceCount} 句 · {formatZhDateTime(item.savedAt)}
+                                </p>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCustomHistory(deleteCustomArticleHistory(item.id))}
+                                className="rounded-full px-2 py-1 text-[10px] text-[#8e8e93] hover:bg-black/[0.05] hover:text-red-600"
+                              >
+                                删除
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : sentenceSourceTab === "books" ? (
                   <div className="space-y-3.5">
