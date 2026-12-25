@@ -7,9 +7,13 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  Compass,
   FileText,
+  Flame,
+  Gauge,
   Headphones,
   Layers,
+  PenTool,
   PlayCircle,
   ScrollText,
   Search,
@@ -354,10 +358,85 @@ export default function HomePage() {
             <p className="mt-1 text-xs leading-relaxed text-[#696a6d]">
               {hasActiveDraft
                 ? "上次错词练习已保存断点，点击立刻回到中断词条继续巩固"
-                : "支持听写 / 听音选义 / 默写 / 看词选义 4 模式与章节断点续学"}
+                : "支持听写 / 听音选义 / 默写 / 看词选义 / 句子精听 5 大模式"}
             </p>
           </div>
         </Link>
+      </section>
+
+      {/* Specialized Training Camp Strip (0-API, Guest-Ready) */}
+      <section className="mt-5">
+        <div className="mb-2.5 flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-sm font-semibold tracking-tight text-[#101113]">专项提分训练营</h2>
+            <span className="text-[11px] text-[#8e8e93]">零延迟免登录 · 听写、预判、测速、量表一站直达</span>
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link
+            href="/practice?mode=sentence"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0066d6]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#0055b8]">
+                <PenTool className="h-3 w-3" /> 句子精听 · 挖空
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-[#0066d6]" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">整句听默写 &amp; 标记精听</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              4 类语义挖空、多词等价批改、点词朗读与 3 级失分归因
+            </p>
+          </Link>
+
+          <Link
+            href="/typing-game"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                <Flame className="h-3 w-3" /> 123 木头人打字
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-rose-600" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">反应闯关 &amp; 机考 WPM 测速</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              背身狂敲高频词、红灯瞬间刹车 + 雅思机考 5 档速度评级
+            </p>
+          </Link>
+
+          <Link
+            href="/vocab-test"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
+                <Gauge className="h-3 w-3" /> 双轨词汇量快测
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-violet-600" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">阅读/听力双测 &amp; 备考方案</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              6 频段估算真实词汇量，对标雅思分数并预警超负荷排期
+            </p>
+          </Link>
+
+          <Link
+            href="/answer-prediction"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <Compass className="h-3 w-3" /> 答案词预判训练
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-emerald-700" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">雅思听力考前词性锁定</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              Part 1–4 真实语境多选预判，精准标出漏选、误选与考点心法
+            </p>
+          </Link>
+        </div>
       </section>
 
       {/* Vocabulary Books — Immediately Visible Above the Fold */}

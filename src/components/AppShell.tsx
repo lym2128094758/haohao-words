@@ -7,9 +7,12 @@ import {
   BarChart3,
   BookOpen,
   Command,
+  Compass,
   Dices,
   FileText,
+  Flame,
   FolderHeart,
+  Gauge,
   Grid2x2,
   Layers,
   LogIn,
@@ -92,7 +95,10 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/search") ||
     pathname.startsWith("/practice") ||
     pathname.startsWith("/ai-memory") ||
-    pathname.startsWith("/reader")
+    pathname.startsWith("/reader") ||
+    pathname.startsWith("/typing-game") ||
+    pathname.startsWith("/vocab-test") ||
+    pathname.startsWith("/answer-prediction")
   ) {
     return true;
   }
@@ -285,6 +291,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const mobileMoreItems = [
+    { href: "/practice?mode=sentence", label: "句子精听/挖空", icon: PenTool, desc: "多词等价批改+标记精听" },
+    { href: "/typing-game", label: "123木头人打字", icon: Flame, desc: "反应闯关 + 机考 WPM" },
+    { href: "/vocab-test", label: "双轨词汇量快测", icon: Gauge, desc: "阅读/听力测算+备考方案" },
+    { href: "/answer-prediction", label: "答案词预判训练", icon: Compass, desc: "雅思听力考前词性预判" },
     { href: "/reader", label: "外刊文章提词", icon: FileText, desc: "粘贴真题自动标生词" },
     { href: "/flashcards", label: "FSRS 智能闪卡", icon: Layers, desc: "间隔记忆复习" },
     { href: "/ai-memory", label: "AI 情景剧场", icon: Sparkles, desc: "7 大题材微短剧" },
@@ -295,6 +305,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const mobileMoreActive =
     pathname.startsWith("/reader") ||
+    pathname.startsWith("/typing-game") ||
+    pathname.startsWith("/vocab-test") ||
+    pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/flashcards") ||
     pathname.startsWith("/ai-memory") ||
     pathname.startsWith("/study-tools") ||

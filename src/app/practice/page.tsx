@@ -12,6 +12,7 @@ import {
   EyeOff,
   Headphones,
   History,
+  Lightbulb,
   Pause,
   Play,
   RefreshCw,
@@ -38,15 +39,31 @@ import {
   prepareChapterResumeOrder,
   resolveDraftResumeIndex,
 } from "@/lib/dictation-grader";
+import {
+  assembleClozeSentence,
+  buildSentenceCloze,
+  CLOZE_CATEGORY_META,
+  ClozeCategory,
+  CURATED_SENTENCE_PACKS,
+  FAILURE_ATTRIBUTION_META,
+  FailureAttribution,
+  gradeSentenceDictation,
+  IELTS_NUMBER_UNIT_DRILLS,
+  LABEL_MASTERY_META,
+  LabelMastery,
+  SentenceGradeResult,
+  tokenizeSentenceWords,
+} from "@/lib/sentence-dictation";
 import { useToast } from "@/components/ToastProvider";
 import { useApp } from "@/components/AppShell";
 import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 
-type SourceKind = "public" | "wrong" | "new" | "personal";
-type PracticeMode = "dictation" | "listen_choice" | "spelling" | "choice";
+type SourceKind = "public" | "ielts_num" | "wrong" | "new" | "personal";
+type PracticeMode = "dictation" | "listen_choice" | "spelling" | "choice" | "sentence";
 type PublicScope = "chapter" | "random";
+type SentenceSubMode = "recite" | "listen" | "cloze" | "label";
 
 interface DictationConfig {
   accent: "en-US" | "en-GB";
@@ -116,12 +133,19 @@ const MODE_META: { id: PracticeMode; title: string; badge: string; desc: string 
     badge: "速测四选一",
     desc: "看英文单词快速判断中文释义，支持 1-4 键盘速选",
   },
+  {
+    id: "sentence",
+    title: "句子听默写",
+    badge: "整句精听/默写",
+    desc: "听英文整句或看中文默写英文句子，逐词红绿 Diff 精准批改",
+  },
 ];
 
 function PracticeInner() {
   const searchParams = useSearchParams();
   const initialSource = (searchParams.get("source") || "public").trim();
   const initialVocab = searchParams.get("vocab") || "cet4-core";
+  const initialModeParam = (searchParams.get("mode") || "").trim();
   const toast = useToast();
   const { user } = useApp();
 
@@ -134,7 +158,7 @@ function PracticeInner() {
 
   // Selection state
   const [sourceKind, setSourceKind] = useState<SourceKind>(
-    ["public", "wrong", "new", "personal"].includes(initialSource)
+    ["public", "ielts_num", "wrong", "new", "personal"].includes(initialSource)
       ? (initialSource as SourceKind)
       : "public"
   );
@@ -143,8 +167,28 @@ function PracticeInner() {
   const [selectedPersonalId, setSelectedPersonalId] = useState(
     initialSource === "personal" ? initialVocab : ""
   );
-  const [mode, setMode] = useState<PracticeMode>("dictation");
+  const [mode, setMode] = useState<PracticeMode>(
+    ["dictation", "listen_choice", "spelling", "choice", "sentence"].includes(initialModeParam)
+      ? (initialModeParam as PracticeMode)
+      : "dictation"
+  );
   const [questionCount, setQuestionCount] = useState<number>(20);
+  const [sentenceSubMode, setSentenceSubMode] = useState<SentenceSubMode>("recite");
+  const [selectedSentencePackId, setSelectedSentencePackId] = useState<string>(
+    CURATED_SENTENCE_PACKS[0].id
+  );
+  const [sentenceGrade, setSentenceGrade] = useState<SentenceGradeResult | null>(null);
+  // Semantic Cloze & Label Listening states (inspired by idictation /essaylisten & /labellisten)
+  const [clozeCategories, setClozeCategories] = useState<ClozeCategory[]>([
+    "answer_expression",
+    "key_constraint",
+  ]);
+  const [clozeAnswers, setClozeAnswers] = useState<Record<string, string>>({});
+  const clozeInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [labelAttributions, setLabelAttributions] = useState<FailureAttribution[]>([]);
+  const [labelSessionLog, setLabelSessionLog] = useState<
+    { word: string; mastery: LabelMastery; reasons: FailureAttribution[] }[]
+  >([]);
 
   // Chapters state
   const [chaptersData, setChaptersData] = useState<any>(null);
@@ -412,6 +456,7 @@ function PracticeInner() {
       setIndex(safeStart);
       setInput("");
       setFeedback("idle");
+      setSentenceGrade(null);
       setLastMatchedCandidate(null);
       setCorrectCount(0);
       setWrongCount(0);
@@ -513,13 +558,37 @@ function PracticeInner() {
     }
   };
 
-  // Start non-chapter session (random public, wrong, new, personal)
+  // Start a curated sentence dictation/recitation pack
+  const startSentencePack = useCallback(
+    async (packId: string) => {
+      const pack = CURATED_SENTENCE_PACKS.find((p) => p.id === packId) || CURATED_SENTENCE_PACKS[0];
+      if (pack.ieltsModeDefault && !cfg.ieltsNumberMode) {
+        updateCfg({ ieltsNumberMode: true });
+      }
+      await launchSessionWithWords({
+        list: pack.items,
+        vocabTag: `__sentence_${pack.id}__`,
+        label: `${pack.name} · ${sentenceSubMode === "recite" ? "看中文默写句" : "听音写整句"}`,
+        overrideMode: "sentence",
+      });
+    },
+    [cfg.ieltsNumberMode, launchSessionWithWords, sentenceSubMode, updateCfg]
+  );
+
+  // Start non-chapter session (random public, ielts_num, wrong, new, personal)
   const startSession = useCallback(async () => {
     let list: any[] = [];
     let vocabTag = selectedVocab;
     let label = "";
 
-    if (sourceKind === "wrong") {
+    if (sourceKind === "ielts_num") {
+      if (!cfg.ieltsNumberMode) updateCfg({ ieltsNumberMode: true });
+      list = IELTS_NUMBER_UNIT_DRILLS.slice(0, Math.min(questionCount, IELTS_NUMBER_UNIT_DRILLS.length));
+      vocabTag = "__ielts_num__";
+      label = "雅思听力数字 / 单位 / 序数专项";
+      await launchSessionWithWords({ list, vocabTag, label });
+      return;
+    } else if (sourceKind === "wrong") {
       const r = await studyToolsApi.getWrongWords();
       list = (r.data || []).slice(0, questionCount).map((w: any) => ({
         id: w.word_id,
@@ -569,6 +638,7 @@ function PracticeInner() {
     await launchSessionWithWords({ list, vocabTag, label });
   }, [
     books,
+    cfg.ieltsNumberMode,
     launchSessionWithWords,
     mode,
     personalVocabs,
@@ -577,6 +647,7 @@ function PracticeInner() {
     selectedVocab,
     sourceKind,
     toast,
+    updateCfg,
   ]);
 
   // Deterministic 4 choices for "choice" & "listen_choice" modes
@@ -630,7 +701,11 @@ function PracticeInner() {
         question_type: mode,
         user_answer: userAnswer,
         correct_answer:
-          mode === "choice" || mode === "listen_choice" ? current.meaning : current.word,
+          mode === "sentence"
+            ? current.example || current.word
+            : mode === "choice" || mode === "listen_choice"
+            ? current.meaning
+            : current.word,
         is_correct: ok,
         time_spent_seconds: spent,
         vocabulary_id: activeChapterMeta?.vocabId,
@@ -735,6 +810,9 @@ function PracticeInner() {
     setIndex(nextIdx);
     setInput("");
     setFeedback("idle");
+    setSentenceGrade(null);
+    setClozeAnswers({});
+    setLabelAttributions([]);
     setLastMatchedCandidate(null);
     setRevealBlindHint(false);
     setWordStartedAt(Date.now());
@@ -767,10 +845,13 @@ function PracticeInner() {
   const startAudioLoopForWord = useCallback(
     (wordText: string) => {
       stopAudioLoop();
-      // Rule #4: 默写模式不触发单词自动重播
-      if (mode === "spelling") return;
+      // Rule #4: 默写模式 & 看中文默写句 不触发自动播报
+      if (mode === "spelling" || (mode === "sentence" && sentenceSubMode === "recite")) return;
       // In 看词选义, play once cleanly if user didn't disable
-      const isLoopMode = mode === "dictation" || mode === "listen_choice";
+      const isLoopMode =
+        mode === "dictation" ||
+        mode === "listen_choice" ||
+        (mode === "sentence" && (sentenceSubMode === "listen" || sentenceSubMode === "cloze" || sentenceSubMode === "label"));
       const maxReps = isLoopMode ? cfg.repetitions : 1;
       const token = playTokenRef.current;
       let played = 0;
@@ -843,6 +924,7 @@ function PracticeInner() {
       cfg.repetitions,
       continuousPaused,
       mode,
+      sentenceSubMode,
       stopAudioLoop,
     ]
   );
@@ -853,19 +935,23 @@ function PracticeInner() {
       stopAudioLoop();
       return;
     }
+    const targetAudioText =
+      mode === "sentence"
+        ? current.example || `Please remember the word ${current.word}.`
+        : current.word;
     activeWordKeyRef.current = `${sessionId}:${index}:${current.id}:${current.word}`;
     setAudioPlayCount(0);
-    if (words[index + 1]?.word) {
+    if (mode !== "sentence" && words[index + 1]?.word) {
       preloadWordAudio(words[index + 1].word, cfg.accent);
     }
     if (feedback === "idle") {
-      startAudioLoopForWord(current.word);
+      startAudioLoopForWord(targetAudioText);
     }
     return () => {
       stopAudioLoop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, done, index, current?.word, mode, continuousPaused]);
+  }, [sessionId, done, index, current?.word, mode, sentenceSubMode, continuousPaused]);
 
   // 700ms Auto-Submit (anti-stale guard: re-verifies word key + input haven't changed!)
   useEffect(() => {
@@ -931,9 +1017,35 @@ function PracticeInner() {
     sessionId,
   ]);
 
+  const clozeSegments = useMemo(() => {
+    if (mode !== "sentence" || sentenceSubMode !== "cloze" || !current) return [];
+    return buildSentenceCloze(current.example || current.word, current.word, clozeCategories);
+  }, [mode, sentenceSubMode, current, clozeCategories]);
+
+  const clozeBlankIds = useMemo(
+    () => clozeSegments.filter((s) => s.blank).map((s) => s.id),
+    [clozeSegments]
+  );
+
   const handleSpellSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!current || feedback !== "idle") return;
+    if (mode === "sentence") {
+      const targetSent = current.example || current.word;
+      const raw =
+        sentenceSubMode === "cloze"
+          ? assembleClozeSentence(clozeSegments, clozeAnswers)
+          : input.trim();
+      const res = gradeSentenceDictation(targetSent, raw, {
+        ignoreCase: cfg.ignoreCase,
+        ieltsNumberMode: cfg.ieltsNumberMode,
+        acceptUkUs: cfg.acceptUkUs,
+        passThreshold: 90,
+      });
+      setSentenceGrade(res);
+      await submitAnswer(raw, res.isPass);
+      return;
+    }
     const raw = input.trim();
     const graded = gradeDictationAnswer(current, raw, {
       ignoreCase: cfg.ignoreCase,
@@ -941,6 +1053,34 @@ function PracticeInner() {
       acceptUkUsVariants: cfg.acceptUkUs,
     });
     await submitAnswer(raw, graded.isCorrect, graded.matchedCandidate);
+  };
+
+  const handleLabelMasteryPick = useCallback(
+    async (mastery: LabelMastery) => {
+      if (!current || feedback !== "idle") return;
+      const labelText =
+        mastery === "understood" ? "听懂" : mastery === "fuzzy" ? "模糊" : "茫然";
+      setLabelSessionLog((prev) => [
+        ...prev,
+        { word: current.word, mastery, reasons: [...labelAttributions] },
+      ]);
+      await submitAnswer(
+        `[标记精听:${labelText}${labelAttributions.length ? `/${labelAttributions.join(",")}` : ""}]`,
+        mastery === "understood"
+      );
+    },
+    [current, feedback, labelAttributions, submitAnswer]
+  );
+
+  // Helper in sentence mode: reveal & append the next missing word into the input box
+  const handleRevealNextSentenceWord = () => {
+    if (!current || feedback !== "idle") return;
+    const targetTokens = tokenizeSentenceWords(current.example || current.word);
+    const typedTokens = tokenizeSentenceWords(input);
+    const nextIdx = typedTokens.length;
+    if (nextIdx >= targetTokens.length) return;
+    const nextTok = targetTokens[nextIdx];
+    setInput((prev) => (prev.trim() ? `${prev.trim()} ${nextTok} ` : `${nextTok} `));
   };
 
   // Keyboard shortcuts: Enter -> Next after answer; 1-4 -> choice option; Ctrl+Space / F2 -> replay audio
@@ -964,9 +1104,24 @@ function PracticeInner() {
           submitAnswer(opt, opt === current.meaning);
         }
       }
+      if (
+        mode === "sentence" &&
+        sentenceSubMode === "label" &&
+        feedback === "idle" &&
+        ["1", "2", "3"].includes(e.key)
+      ) {
+        e.preventDefault();
+        const pick: LabelMastery =
+          e.key === "1" ? "understood" : e.key === "2" ? "fuzzy" : "blank";
+        handleLabelMasteryPick(pick);
+        return;
+      }
       if ((e.ctrlKey && e.code === "Space") || e.key === "F2") {
         e.preventDefault();
-        speakWord(current.word, { accent: cfg.accent, rate: cfg.playSpeed });
+        speakWord(
+          mode === "sentence" ? current.example || current.word : current.word,
+          { accent: cfg.accent, rate: cfg.playSpeed }
+        );
       }
     };
     window.addEventListener("keydown", onKey);
@@ -978,9 +1133,11 @@ function PracticeInner() {
     current,
     done,
     feedback,
+    handleLabelMasteryPick,
     handleNext,
     mode,
     panelWord,
+    sentenceSubMode,
     sessionId,
     submitAnswer,
   ]);
@@ -1027,7 +1184,7 @@ function PracticeInner() {
               全能听写、默写与速测工作台
             </h1>
             <p className="mt-1 text-xs text-[#696a6d]">
-              四模式切换 · 章节顺序续学 · 24 条智能判题规则（含雅思数字/单位/英美拼写互通）· 连续听写与错词草稿续练
+              五大模式（含整句听默写与逐词批改）· 章节顺序续学 · 24 条智能判题规则（含雅思数字/单位）· 错词草稿续练
             </p>
           </div>
           <button
@@ -1264,10 +1421,10 @@ function PracticeInner() {
         {/* SETUP VIEW */}
         {!sessionId ? (
           <div className="mt-6 space-y-5">
-            {/* 4 Modes Selector */}
+            {/* 5 Modes Selector */}
             <div>
-              <label className="block text-xs font-medium text-[#696a6d]">选择练习模式（4 大核心模式）</label>
-              <div className="mt-2 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+              <label className="block text-xs font-medium text-[#696a6d]">选择练习模式（5 大核心模式）</label>
+              <div className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {MODE_META.map((m) => (
                   <button
                     key={m.id}
@@ -1297,12 +1454,142 @@ function PracticeInner() {
               </div>
             </div>
 
+            {/* Dedicated Sentence Dictation / Cloze / Label Listening Pack Panel when mode === "sentence" */}
+            {mode === "sentence" ? (
+              <div className="space-y-4 rounded-[24px] border border-white/70 bg-white/60 p-5 backdrop-blur-md">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#101113]">
+                      全能句子精听与默写（支持多词等价批改）
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#696a6d]">
+                      自动认可 <code>cannot=can not</code>、<code>50%=50 per cent</code>、<code>$45=45 dollars</code> 与英美拼写，支持语义挖空与标记精听。
+                    </p>
+                  </div>
+                  <div className="inline-flex flex-wrap items-center rounded-full bg-black/[0.05] p-1 text-xs">
+                    {(
+                      [
+                        { id: "recite", label: "看中文默写句" },
+                        { id: "listen", label: "听音写整句" },
+                        { id: "cloze", label: "语义挖空听写" },
+                        { id: "label", label: "标记式精听" },
+                      ] as const
+                    ).map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => setSentenceSubMode(sub.id)}
+                        className={`rounded-full px-3 py-1 font-medium transition ${
+                          sentenceSubMode === sub.id
+                            ? "bg-white text-[#101113] shadow-2xs"
+                            : "text-[#696a6d]"
+                        }`}
+                      >
+                        {sub.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 4-Category Cloze Selector when sentenceSubMode === "cloze" */}
+                {sentenceSubMode === "cloze" && (
+                  <div className="rounded-2xl border border-[#0066d6]/20 bg-[#0066d6]/[0.05] p-3.5">
+                    <p className="text-[11px] font-semibold text-[#0055b8]">
+                      选择语义挖空内容（空格键跳下一空 · 空白退格回上一空）：
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {CLOZE_CATEGORY_META.map((cat) => {
+                        const checked = clozeCategories.includes(cat.id);
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() =>
+                              setClozeCategories((prev) =>
+                                prev.includes(cat.id)
+                                  ? prev.length > 1
+                                    ? prev.filter((x) => x !== cat.id)
+                                    : prev
+                                  : [...prev, cat.id]
+                              )
+                            }
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                              checked
+                                ? "bg-[#0066d6] text-white shadow-2xs"
+                                : "bg-white/80 text-[#52525b] hover:bg-white"
+                            }`}
+                            title={cat.desc}
+                          >
+                            {checked ? "✓ " : "+ "}
+                            {cat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {sentenceSubMode === "label" && (
+                  <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-2.5 text-[11px] text-amber-900">
+                    标记式精听：点击任意单词立即朗读；听完直接按键盘 <strong>1 听懂 / 2 模糊 / 3 茫然</strong>，并可勾选失分原因（词汇量不足 / 语法复杂 / 语速过快）生成精听分布报告。
+                  </div>
+                )}
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {CURATED_SENTENCE_PACKS.map((pack) => {
+                    const active = selectedSentencePackId === pack.id;
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        onClick={() => setSelectedSentencePackId(pack.id)}
+                        className={`rounded-2xl border p-4 text-left transition ${
+                          active
+                            ? "border-[#0066d6] bg-[#0066d6]/[0.07] shadow-2xs"
+                            : "border-black/[0.08] bg-white/80 hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="text-xs font-semibold text-[#101113]">{pack.name}</strong>
+                          <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#52525b]">
+                            {pack.items.length} 句
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#696a6d]">{pack.tagline}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClozeAnswers({});
+                    setLabelAttributions([]);
+                    setLabelSessionLog([]);
+                    startSentencePack(selectedSentencePackId);
+                  }}
+                  className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white"
+                >
+                  开始本组句子
+                  {sentenceSubMode === "recite"
+                    ? "看义默写"
+                    : sentenceSubMode === "listen"
+                    ? "整句精听"
+                    : sentenceSubMode === "cloze"
+                    ? "语义挖空听写"
+                    : "标记式精听"}
+                </button>
+              </div>
+            ) : (
+            <>
             {/* Source Selector */}
             <div>
               <label className="block text-xs font-medium text-[#696a6d]">词表来源</label>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {[
-                  { id: "public", label: "公共词库（24本）" },
+                  { id: "public", label: "公共词库 (24本)" },
+                  { id: "ielts_num", label: "雅思数字/单位" },
                   { id: "wrong", label: "错词本专项" },
                   { id: "new", label: "生词本专项" },
                   { id: "personal", label: "我的自建词库" },
@@ -1310,7 +1597,12 @@ function PracticeInner() {
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => setSourceKind(s.id as SourceKind)}
+                    onClick={() => {
+                      setSourceKind(s.id as SourceKind);
+                      if (s.id === "ielts_num" && !cfg.ieltsNumberMode) {
+                        updateCfg({ ieltsNumberMode: true });
+                      }
+                    }}
                     className={`h-10 rounded-xl text-xs font-medium transition ${
                       sourceKind === s.id
                         ? "bg-[#1d1d1f] text-white shadow-xs"
@@ -1515,9 +1807,16 @@ function PracticeInner() {
               </div>
             )}
 
-            {/* Start button for wrong / new / personal */}
+            {/* Start button for ielts_num / wrong / new / personal */}
             {sourceKind !== "public" && (
               <div className="space-y-4">
+                {sourceKind === "ielts_num" && (
+                  <div className="rounded-2xl border border-[#0066d6]/25 bg-[#0066d6]/[0.06] px-4 py-3 text-xs text-[#0055b8]">
+                    已自动开启 <strong>雅思数字/单位/序数智能判题</strong>：支持 <code>twenty-one = 21</code>、
+                    <code>1st = first</code>、<code>5 kg = 5 kilograms</code>、<code>50% = 50 per cent</code>、
+                    <code>a half = 0.5</code> 与全半角兼容！
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-medium text-[#696a6d]">每轮题量</label>
                   <div className="mt-2 flex gap-2">
@@ -1546,6 +1845,8 @@ function PracticeInner() {
                 </button>
               </div>
             )}
+            </>
+            )}
           </div>
         ) : done ? (
           /* SESSION SUMMARY & REVIEW SHEET */
@@ -1561,6 +1862,52 @@ function PracticeInner() {
                   {Math.round((correctCount / Math.max(1, correctCount + wrongCount)) * 100)}%
                 </strong>
               </p>
+
+              {/* Label Listening Distribution Report */}
+              {mode === "sentence" && sentenceSubMode === "label" && labelSessionLog.length > 0 && (
+                <div className="mx-auto mt-4 max-w-lg rounded-2xl border border-black/[0.08] bg-white/75 p-4 text-left text-xs">
+                  <p className="font-semibold text-[#101113]">标记式精听掌握与归因分布</p>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl bg-emerald-500/12 p-2.5">
+                      <p className="text-[11px] text-emerald-800">听懂</p>
+                      <strong className="text-base font-bold text-emerald-700">
+                        {labelSessionLog.filter((x) => x.mastery === "understood").length}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-amber-500/12 p-2.5">
+                      <p className="text-[11px] text-amber-800">模糊</p>
+                      <strong className="text-base font-bold text-amber-700">
+                        {labelSessionLog.filter((x) => x.mastery === "fuzzy").length}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-red-500/12 p-2.5">
+                      <p className="text-[11px] text-red-800">茫然</p>
+                      <strong className="text-base font-bold text-red-700">
+                        {labelSessionLog.filter((x) => x.mastery === "blank").length}
+                      </strong>
+                    </div>
+                  </div>
+                  {FAILURE_ATTRIBUTION_META.some((a) =>
+                    labelSessionLog.some((x) => x.reasons.includes(a.id))
+                  ) && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#52525b]">
+                      <span>失分原因统计：</span>
+                      {FAILURE_ATTRIBUTION_META.map((a) => {
+                        const cnt = labelSessionLog.filter((x) => x.reasons.includes(a.id)).length;
+                        if (!cnt) return null;
+                        return (
+                          <span
+                            key={a.id}
+                            className="rounded-full bg-amber-500/12 px-2.5 py-0.5 font-medium text-amber-900"
+                          >
+                            {a.label} × {cnt}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 {wrongReviewItems.length > 0 && (
@@ -1699,6 +2046,110 @@ function PracticeInner() {
               />
             </div>
 
+            {/* Always-Visible Quick Dictation Control Strip (no need to open settings drawer!) */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => updateCfg({ accent: cfg.accent === "en-US" ? "en-GB" : "en-US" })}
+                className="glass-pill rounded-full px-2.5 py-1 font-medium"
+              >
+                {cfg.accent === "en-GB" ? "英音 UK" : "美音 US"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateCfg({
+                    playSpeed:
+                      cfg.playSpeed === 0.75
+                        ? 1.0
+                        : cfg.playSpeed === 1.0
+                        ? 1.25
+                        : cfg.playSpeed === 1.25
+                        ? 1.5
+                        : 0.75,
+                  })
+                }
+                className="glass-pill rounded-full px-2.5 py-1 font-mono font-medium"
+              >
+                {cfg.playSpeed}x
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateCfg({
+                    repetitions:
+                      cfg.repetitions === 1
+                        ? 2
+                        : cfg.repetitions === 2
+                        ? 3
+                        : cfg.repetitions === 3
+                        ? 0
+                        : 1,
+                  })
+                }
+                className="glass-pill rounded-full px-2.5 py-1 font-medium"
+              >
+                {cfg.repetitions === 0 ? "无限循环" : `重播 ×${cfg.repetitions}`}
+              </button>
+              {mode === "sentence" ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSentenceSubMode((m) => (m === "recite" ? "listen" : "recite"))
+                  }
+                  className="glass-pill-blue rounded-full px-2.5 py-1 font-medium text-[#1759a8]"
+                >
+                  {sentenceSubMode === "recite" ? "当前：看中文默写句" : "当前：听音写整句"}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => updateCfg({ continuousMode: !cfg.continuousMode })}
+                    className={`rounded-full px-2.5 py-1 font-medium transition ${
+                      cfg.continuousMode ? "bg-[#0066d6] text-white" : "glass-pill text-[#52525b]"
+                    }`}
+                  >
+                    连续听写
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCfg({ autoSubmit: !cfg.autoSubmit })}
+                    className={`rounded-full px-2.5 py-1 font-medium transition ${
+                      cfg.autoSubmit ? "bg-emerald-600 text-white" : "glass-pill text-[#52525b]"
+                    }`}
+                  >
+                    自动提交
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCfg({ blindDictation: !cfg.blindDictation })}
+                    className={`rounded-full px-2.5 py-1 font-medium transition ${
+                      cfg.blindDictation ? "bg-amber-600 text-white" : "glass-pill text-[#52525b]"
+                    }`}
+                  >
+                    纯盲听
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => updateCfg({ ieltsNumberMode: !cfg.ieltsNumberMode })}
+                className={`rounded-full px-2.5 py-1 font-medium transition ${
+                  cfg.ieltsNumberMode ? "bg-[#0066d6] text-white" : "glass-pill text-[#52525b]"
+                }`}
+              >
+                雅思数字判题
+              </button>
+              <button
+                type="button"
+                onClick={() => updateCfg({ soundEffects: !cfg.soundEffects })}
+                className="glass-pill rounded-full px-2.5 py-1 font-medium text-[#52525b]"
+              >
+                {cfg.soundEffects ? "音效开" : "静音"}
+              </button>
+            </div>
+
             {/* Continuous Dictation Live Banner */}
             {cfg.continuousMode && mode === "dictation" && feedback === "idle" && (
               <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#0066d6]/[0.08] px-4 py-2 text-xs text-[#0055b8]">
@@ -1735,8 +2186,328 @@ function PracticeInner() {
               </div>
             )}
 
-            {/* MODE: CHOICE & LISTEN_CHOICE */}
-            {mode === "choice" || mode === "listen_choice" ? (
+            {/* MODE: SENTENCE DICTATION / CLOZE / LABEL LISTENING */}
+            {mode === "sentence" ? (
+              <>
+                <div className="mt-5 rounded-[26px] border border-white/70 bg-white/65 p-6 text-center shadow-2xs backdrop-blur-md sm:p-7">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        speakWord(current.example || current.word, {
+                          accent: cfg.accent,
+                          rate: cfg.playSpeed,
+                        })
+                      }
+                      className="glass-pill inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-[#101113]"
+                    >
+                      <Volume2 className="h-4 w-4 text-[#0066d6]" />
+                      {sentenceSubMode === "recite"
+                        ? "点此听整句示范朗读"
+                        : `重播整句 (${cfg.accent === "en-GB" ? "英" : "美"} ${cfg.playSpeed}x)`}
+                    </button>
+
+                    {feedback === "idle" &&
+                      (sentenceSubMode === "recite" || sentenceSubMode === "listen") && (
+                        <button
+                          type="button"
+                          onClick={handleRevealNextSentenceWord}
+                          className="glass-pill inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-amber-800"
+                        >
+                          <Lightbulb className="h-3.5 w-3.5" /> 提示下一个词
+                        </button>
+                      )}
+                  </div>
+
+                  <p className="mt-4 text-base font-semibold leading-relaxed text-[#101113] sm:text-lg">
+                    {current.example_cn || current.meaning}
+                  </p>
+                  <p className="mt-1.5 text-xs text-[#696a6d]">
+                    核心词提示：<strong className="font-en-display text-[#0066d6]">{current.word}</strong>{" "}
+                    {current.phonetic}（{current.meaning}） · 共{" "}
+                    {tokenizeSentenceWords(current.example || current.word).length} 词
+                  </p>
+                </div>
+
+                {/* SUB-MODE A: LABEL LISTENING (标记式精听) */}
+                {sentenceSubMode === "label" ? (
+                  <div className="mt-4 space-y-4">
+                    <div className="rounded-[24px] border border-black/[0.08] bg-white/80 p-5">
+                      <p className="text-[11px] font-medium text-[#696a6d]">
+                        点击任意单词立即朗读（听不清哪块就点哪块）：
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-1.5 font-en-display text-lg leading-relaxed">
+                        {(current.example || current.word).split(/\s+/).map((tok, wIdx) => (
+                          <button
+                            key={wIdx}
+                            type="button"
+                            onClick={() =>
+                              speakWord(tok.replace(/[^A-Za-z0-9'-]/g, ""), {
+                                accent: cfg.accent,
+                                rate: Math.max(0.75, cfg.playSpeed - 0.1),
+                              })
+                            }
+                            className={`rounded-xl px-2 py-0.5 transition hover:bg-[#0066d6]/12 hover:text-[#0055b8] ${
+                              tok.toLowerCase().includes(current.word.toLowerCase())
+                                ? "bg-[#0066d6]/10 font-semibold text-[#0055b8]"
+                                : "text-[#101113]"
+                            }`}
+                            title="点击朗读此词"
+                          >
+                            {tok}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {feedback === "idle" ? (
+                      <div className="space-y-3 rounded-[22px] border border-white/70 bg-white/65 p-4 backdrop-blur-md">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-[#696a6d]">失分原因归因（可选）：</span>
+                          {FAILURE_ATTRIBUTION_META.map((tag) => {
+                            const active = labelAttributions.includes(tag.id);
+                            return (
+                              <button
+                                key={tag.id}
+                                type="button"
+                                onClick={() =>
+                                  setLabelAttributions((prev) =>
+                                    prev.includes(tag.id)
+                                      ? prev.filter((x) => x !== tag.id)
+                                      : [...prev, tag.id]
+                                  )
+                                }
+                                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                                  active
+                                    ? "bg-amber-600 text-white shadow-2xs"
+                                    : "bg-black/[0.05] text-[#52525b] hover:bg-black/[0.09]"
+                                }`}
+                              >
+                                {active ? "✓ " : "+ "}
+                                {tag.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2.5">
+                          {LABEL_MASTERY_META.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleLabelMasteryPick(item.id)}
+                              className={`h-12 rounded-2xl text-sm font-semibold transition ${
+                                item.tone === "emerald"
+                                  ? "bg-emerald-600 text-white hover:brightness-110"
+                                  : item.tone === "amber"
+                                  ? "bg-amber-500 text-white hover:brightness-110"
+                                  : "bg-red-500 text-white hover:brightness-110"
+                              }`}
+                            >
+                              [{item.key}] {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={handleNext}
+                          className="h-11 rounded-full bg-[#0066d6] px-7 text-sm font-medium text-white"
+                        >
+                          {index + 1 >= words.length ? "查看精听报告" : "下一句 (Enter) →"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : sentenceSubMode === "cloze" ? (
+                  /* SUB-MODE B: SEMANTIC CLOZE DICTATION (语义挖空听写) */
+                  <form onSubmit={handleSpellSubmit} className="mt-4 space-y-3">
+                    <div className="rounded-[24px] border border-black/[0.1] bg-white/85 p-5 font-en-display text-base leading-[2.4] backdrop-blur-sm">
+                      {clozeSegments.map((seg) => {
+                        if (!seg.blank) {
+                          return <span key={seg.id}>{seg.text}</span>;
+                        }
+                        const blankIdx = clozeBlankIds.indexOf(seg.id);
+                        const val = clozeAnswers[seg.id] || "";
+                        const widthCh = Math.max(6, Math.min(20, seg.text.length + 2));
+                        return (
+                          <input
+                            key={seg.id}
+                            ref={(el) => {
+                              clozeInputRefs.current[seg.id] = el;
+                            }}
+                            value={val}
+                            disabled={feedback !== "idle"}
+                            autoFocus={blankIdx === 0}
+                            spellCheck={false}
+                            autoComplete="off"
+                            style={{ width: `${widthCh}ch` }}
+                            onChange={(e) =>
+                              setClozeAnswers((prev) => ({ ...prev, [seg.id]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === " " && blankIdx < clozeBlankIds.length - 1) {
+                                e.preventDefault();
+                                const nextId = clozeBlankIds[blankIdx + 1];
+                                clozeInputRefs.current[nextId]?.focus();
+                              } else if (
+                                e.key === "Backspace" &&
+                                !val &&
+                                blankIdx > 0
+                              ) {
+                                e.preventDefault();
+                                const prevId = clozeBlankIds[blankIdx - 1];
+                                clozeInputRefs.current[prevId]?.focus();
+                              } else if (e.key === "Enter" && feedback === "idle") {
+                                e.preventDefault();
+                                handleSpellSubmit(e);
+                              }
+                            }}
+                            placeholder={`${seg.text[0]}${"·".repeat(Math.max(1, seg.text.length - 1))}`}
+                            className="mx-1 inline-block rounded-lg border-b-2 border-[#0066d6]/70 bg-[#0066d6]/[0.06] px-2 py-0.5 text-center font-en-display text-[15px] font-medium text-[#101113] outline-none focus:border-[#0066d6] focus:bg-white"
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#696a6d]">
+                        共挖空 <strong>{clozeBlankIds.length}</strong> 处 · <code>Space</code> 跳下一空 · <code>Backspace</code> 回上一空
+                      </span>
+                      {feedback === "idle" ? (
+                        <button
+                          type="submit"
+                          className="h-11 rounded-full bg-[#1d1d1f] px-7 text-sm font-medium text-white"
+                        >
+                          提交挖空批改 (Enter)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleNext}
+                          className="h-11 rounded-full bg-[#0066d6] px-7 text-sm font-medium text-white"
+                        >
+                          {index + 1 >= words.length ? "查看成绩" : "下一句 (Enter) →"}
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                ) : (
+                  /* SUB-MODE C: FULL SENTENCE RECITE / LISTEN */
+                  <form onSubmit={handleSpellSubmit} className="mt-4 space-y-3">
+                    <textarea
+                      rows={3}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      disabled={feedback !== "idle"}
+                      autoFocus
+                      spellCheck={false}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey && feedback === "idle") {
+                          e.preventDefault();
+                          if (input.trim()) handleSpellSubmit(e);
+                        }
+                      }}
+                      placeholder="请默写完整英文句子（自动认可 cannot=can not / 50%=50 per cent / 英美拼写，按 Enter 直接提交）…"
+                      className="w-full rounded-2xl border border-black/[0.12] bg-white/85 p-4 font-en-display text-base leading-relaxed outline-none backdrop-blur-sm focus:border-[#0066d6]"
+                    />
+                    <div className="flex justify-end gap-2">
+                      {feedback === "idle" ? (
+                        <button
+                          type="submit"
+                          disabled={!input.trim()}
+                          className="h-11 rounded-full bg-[#1d1d1f] px-7 text-sm font-medium text-white disabled:opacity-45"
+                        >
+                          提交逐词批改 (Enter)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleNext}
+                          className="h-11 rounded-full bg-[#0066d6] px-7 text-sm font-medium text-white"
+                        >
+                          {index + 1 >= words.length ? "查看成绩" : "下一句 (Enter) →"}
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                )}
+
+                {/* Word-by-Word Multi-Token DP Diff Grading Card */}
+                {feedback !== "idle" && sentenceGrade && sentenceSubMode !== "label" && (
+                  <div className="mt-4 rounded-[22px] border border-black/[0.08] bg-white/80 p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#101113]">
+                        逐词批改对比（命中 {sentenceGrade.correctCount} / {sentenceGrade.totalExpected} 词 · 准确度{" "}
+                        <strong
+                          className={
+                            sentenceGrade.accuracy >= 90 ? "text-emerald-700" : "text-red-600"
+                          }
+                        >
+                          {sentenceGrade.accuracy}%
+                        </strong>
+                        ）
+                      </span>
+                      <div className="flex items-center gap-2 text-[10px] text-[#696a6d]">
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-800">绿=正确</span>
+                        <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-700">红=拼错</span>
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-800">橙=漏词</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5 font-en-display text-[15px] leading-relaxed">
+                      {sentenceGrade.tokens.map((tok, tIdx) => {
+                        if (tok.status === "correct") {
+                          return (
+                            <span
+                              key={tIdx}
+                              className="rounded-lg bg-emerald-500/12 px-2 py-0.5 font-medium text-emerald-800"
+                            >
+                              {tok.expected}
+                            </span>
+                          );
+                        }
+                        if (tok.status === "wrong") {
+                          return (
+                            <span
+                              key={tIdx}
+                              className="inline-flex items-center gap-1 rounded-lg bg-red-500/12 px-2 py-0.5"
+                            >
+                              <del className="text-red-600">{tok.actual}</del>
+                              <strong className="text-emerald-700">{tok.expected}</strong>
+                            </span>
+                          );
+                        }
+                        if (tok.status === "missing") {
+                          return (
+                            <span
+                              key={tIdx}
+                              className="rounded-lg border border-dashed border-amber-500/70 bg-amber-500/12 px-2 py-0.5 font-medium text-amber-900"
+                              title="漏写词"
+                            >
+                              +{tok.expected}
+                            </span>
+                          );
+                        }
+                        return (
+                          <del
+                            key={tIdx}
+                            className="rounded-lg bg-black/[0.06] px-2 py-0.5 text-[#71717a]"
+                            title="多余词"
+                          >
+                            {tok.actual}
+                          </del>
+                        );
+                      })}
+                    </div>
+
+                    <p className="mt-3 border-t border-black/[0.06] pt-2.5 font-en-display text-xs text-[#52525b]">
+                      标准原句：<strong className="text-[#101113]">{current.example}</strong>
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : mode === "choice" || mode === "listen_choice" ? (
               <div className="mt-5">
                 <div className="rounded-[26px] border border-white/70 bg-white/65 p-7 text-center shadow-2xs backdrop-blur-md">
                   {mode === "choice" || feedback !== "idle" ? (

@@ -21,12 +21,37 @@ const mod = { exports: {} };
 const fn = new Function("exports", "require", "module", transpiled);
 fn(mod.exports, require, mod);
 
+const sentenceTsPath = path.resolve(process.cwd(), "src/lib/sentence-dictation.ts");
+const sentenceSrc = fs.readFileSync(sentenceTsPath, "utf8");
+const sentenceTranspiled = ts.transpileModule(sentenceSrc, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2020,
+  },
+}).outputText;
+const sentenceMod = { exports: {} };
+const customReq = (id) => (id === "./dictation-grader" ? mod.exports : require(id));
+new Function("exports", "require", "module", sentenceTranspiled)(
+  sentenceMod.exports,
+  customReq,
+  sentenceMod
+);
+
 const {
   gradeDictationAnswer,
   advanceErrorPracticeDraft,
   resolveDraftResumeIndex,
   prepareChapterResumeOrder,
 } = mod.exports;
+
+const {
+  assembleClozeSentence,
+  buildSentenceCloze,
+  CURATED_SENTENCE_PACKS,
+  foldDiacritics,
+  gradeSentenceDictation,
+  IELTS_NUMBER_UNIT_DRILLS,
+} = sentenceMod.exports;
 
 const cases = [
   ["cat", "   ", false, {}],
@@ -119,8 +144,78 @@ assertEq("empty progress starts at first word with null batch", [r2.orderedWords
 const r3 = prepareChapterResumeOrder(chWords, [1, 2, 3], "batch_demo");
 assertEq("100% completed chapter handled safely without undefined", [r3.allCompleted, r3.orderedWords[r3.startIndex]?.id], [true, 1]);
 
+console.log("\n=== Sentence Dictation LCS Diff Verification Cases ===");
+const s1 = gradeSentenceDictation(
+  "True resilience is forged by learning from failure.",
+  "true resilience is forged by learning from failure"
+);
+assertEq("exact sentence ignores trailing period & case", [s1.isExact, s1.accuracy], [true, 100]);
+
+const s2 = gradeSentenceDictation(
+  "We must mitigate the risk quickly.",
+  "We must mitgate the quickly"
+);
+assertEq(
+  "sentence diff spots typo + missing word accurately",
+  [
+    s2.isExact,
+    s2.tokens.some((t) => t.status === "wrong" && t.expected === "mitigate" && t.actual === "mitgate"),
+    s2.tokens.some((t) => t.status === "missing" && t.expected === "risk"),
+  ],
+  [false, true, true]
+);
+
+const s3 = gradeSentenceDictation("They have twenty-one seats.", "They have 21 seats", {
+  ieltsNumberMode: true,
+});
+assertEq("IELTS number equivalence inside sentence", [s3.isExact, s3.accuracy], [true, 100]);
+
+const s4 = gradeSentenceDictation("Visitors choose their preferred colour.", "Visitors choose their preferred color", {
+  acceptUkUs: true,
+});
+assertEq("UK/US variant inside sentence", [s4.isExact, s4.accuracy], [true, 100]);
+
+const s5 = gradeSentenceDictation("Hello world.", "   ");
+assertEq("blank sentence input fails cleanly", [s5.isPass, s5.accuracy], [false, 0]);
+
+assertEq(
+  "curated IELTS drill pack & 4 sentence packs loaded",
+  [IELTS_NUMBER_UNIT_DRILLS.length >= 20, CURATED_SENTENCE_PACKS.length === 4],
+  [true, true]
+);
+
+// Multi-token equivalence DP & Semantic Cloze tests
+const s6 = gradeSentenceDictation(
+  "Students receive a 50% discount on annual passes.",
+  "Students receive a 50 per cent discount on annual passes",
+  { ieltsNumberMode: true }
+);
+assertEq("multi-token 50% <-> 50 per cent zero-cost DP match", [s6.isExact, s6.accuracy], [true, 100]);
+
+const s7 = gradeSentenceDictation(
+  "The deposit is $45 and you cannot cancel late.",
+  "The deposit is 45 dollars and you can not cancel late",
+  { ieltsNumberMode: true }
+);
+assertEq("multi-token $45 <-> 45 dollars and cannot <-> can not", [s7.isExact, s7.accuracy], [true, 100]);
+
+assertEq("diacritic folding handles café & résumé", foldDiacritics("café résumé naïve"), "cafe resume naive");
+
+const clozeSegs = buildSentenceCloze(
+  "Full-time students receive a 50% discount on annual passes.",
+  "discount",
+  ["answer_expression", "key_constraint"]
+);
+const clozeBlanks = clozeSegs.filter((s) => s.blank);
+const filledMap = Object.fromEntries(clozeBlanks.map((b) => [b.id, b.text]));
+assertEq(
+  "semantic cloze extracts blanks & reassembles exact sentence",
+  [clozeBlanks.length >= 2, assembleClozeSentence(clozeSegs, filledMap)],
+  [true, "Full-time students receive a 50% discount on annual passes."]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 33 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 43 VERIFICATION ASSERTIONS PASSED!");
