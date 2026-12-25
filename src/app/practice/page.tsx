@@ -181,11 +181,18 @@ function PracticeInner() {
   );
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [sentenceSubMode, setSentenceSubMode] = useState<SentenceSubMode>("recite");
-  const [sentenceSourceTab, setSentenceSourceTab] = useState<"books" | "packs">("books");
+  const [sentenceSourceTab, setSentenceSourceTab] = useState<"topics" | "books" | "packs" | "custom">("topics");
+  const [sentenceTopics, setSentenceTopics] = useState<
+    { id: string; name: string; tagline: string; count: number }[]
+  >([]);
+  const [totalUniqueSentences, setTotalUniqueSentences] = useState<number>(12463);
+  const [selectedTopicId, setSelectedTopicId] = useState<string>("all");
+  const [topicSearchQ, setTopicSearchQ] = useState<string>("");
+  const [customArticleText, setCustomArticleText] = useState<string>("");
   const [sentenceBookId, setSentenceBookId] = useState<string>("ielts-high");
   const [sentenceBookScope, setSentenceBookScope] = useState<"chapter" | "random">("chapter");
   const [sentenceChapterIdx, setSentenceChapterIdx] = useState<number>(1);
-  const [sentenceCount, setSentenceCount] = useState<number>(12);
+  const [sentenceCount, setSentenceCount] = useState<number>(15);
   const [sentenceBookMeta, setSentenceBookMeta] = useState<{
     total_sentences: number;
     total_chapters: number;
@@ -575,6 +582,131 @@ function PracticeInner() {
       startChapterSession(ch.chapter_index, ch.is_finished);
     }
   };
+
+  // Load 11 topic pools (12,463 unique bilingual sentences)
+  useEffect(() => {
+    if (mode !== "sentence") return;
+    let alive = true;
+    practiceApi
+      .getSentenceTopics()
+      .then((res) => {
+        if (!alive) return;
+        setSentenceTopics(res.data?.topics || []);
+        if (res.data?.total_unique_sentences) {
+          setTotalUniqueSentences(res.data.total_unique_sentences);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [mode]);
+
+  // Start sentence practice from the 12,463-sentence topic/search pool
+  const startTopicSentenceSession = useCallback(async () => {
+    setSentenceLoading(true);
+    try {
+      const res = await practiceApi.getSentences({
+        topic: selectedTopicId,
+        q: topicSearchQ.trim() || undefined,
+        mode: "random",
+        limit: sentenceCount,
+      });
+      const data = res.data;
+      if (!data?.items?.length) {
+        toast.error("当前主题或关键词下未找到匹配双语句，请换一个关键词试试");
+        return;
+      }
+      setClozeAnswers({});
+      setLabelAttributions([]);
+      setLabelSessionLog([]);
+      await launchSessionWithWords({
+        list: data.items,
+        vocabTag: data.vocab_id,
+        label: `${data.book_name}（${data.items.length} / ${data.total_sentences} 句）`,
+        overrideMode: "sentence",
+      });
+    } catch {
+      toast.error("提取主题双语句失败，请重试");
+    } finally {
+      setSentenceLoading(false);
+    }
+  }, [launchSessionWithWords, selectedTopicId, sentenceCount, toast, topicSearchQ]);
+
+  // Auto-split ANY pasted English article / listening transcript into sentences for instant dictation!
+  const startCustomArticleSession = useCallback(async () => {
+    const raw = customArticleText.trim();
+    if (!raw) {
+      toast.error("请先粘贴一段英文文章、雅思听力原文或 TED 演讲稿");
+      return;
+    }
+    const parsed: any[] = [];
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let idSeed = 980001;
+
+    // Support both "English | 中文" per-line format AND raw English paragraph auto-splitting
+    const hasBilingualPipes = lines.some((l) => l.includes("|") || l.includes("｜"));
+    if (hasBilingualPipes) {
+      for (const line of lines) {
+        const [enRaw, cnRaw] = line.split(/[|｜]/);
+        const en = (enRaw || "").trim();
+        if (en.split(/\s+/).length < 3) continue;
+        const focus =
+          en
+            .replace(/[^A-Za-z\s-]/g, " ")
+            .split(/\s+/)
+            .filter((w) => w.length >= 5)
+            .sort((a, b) => b.length - a.length)[0] || en.split(/\s+/)[0];
+        parsed.push({
+          id: idSeed++,
+          word: focus,
+          phonetic: "",
+          pos: "",
+          meaning: (cnRaw || "").trim() || "自定义导入精听句",
+          example: en,
+          example_cn: (cnRaw || "").trim() || "（自定义原文导入 · 请听音精听或点击上方听示范）",
+        });
+      }
+    } else {
+      const normalized = raw.replace(/\r?\n+/g, " ");
+      const sents = normalized
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.split(/\s+/).length >= 4 && /[A-Za-z]{2,}/.test(s));
+      for (const en of sents.slice(0, 60)) {
+        const focus =
+          en
+            .replace(/[^A-Za-z\s-]/g, " ")
+            .split(/\s+/)
+            .filter((w) => w.length >= 5)
+            .sort((a, b) => b.length - a.length)[0] || en.split(/\s+/)[0];
+        parsed.push({
+          id: idSeed++,
+          word: focus,
+          phonetic: "",
+          pos: "",
+          meaning: "自定义原文精听",
+          example: en,
+          example_cn: "（自定义导入原文 · 支持整句听写、语义挖空与标记精听）",
+        });
+      }
+    }
+
+    if (!parsed.length) {
+      toast.error("未能识别出有效英文句子（每句至少 4 个英文词）");
+      return;
+    }
+
+    setClozeAnswers({});
+    setLabelAttributions([]);
+    setLabelSessionLog([]);
+    await launchSessionWithWords({
+      list: parsed,
+      vocabTag: "__custom_article__",
+      label: `自定义导入原文自动断句（共 ${parsed.length} 句）`,
+      overrideMode: "sentence",
+    });
+  }, [customArticleText, launchSessionWithWords, toast]);
 
   // Load metadata (sentence count & chapters) when browsing 24-book bilingual sentence bank
   useEffect(() => {
@@ -1670,41 +1802,163 @@ function PracticeInner() {
                   </div>
                 )}
 
-                {/* Source Switcher: 24 Books (91,503 Bilingual Sentences) vs 4 Curated Packs */}
+                {/* Source Switcher: 4 Massive Sources (Topics 12,463 / 24 Books / 6 Packs / Custom Paste Infinite!) */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3">
-                  <div className="inline-flex rounded-full bg-black/[0.05] p-1 text-xs">
+                  <div className="inline-flex flex-wrap rounded-full bg-black/[0.05] p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSentenceSourceTab("topics")}
+                      className={`rounded-full px-3 py-1 font-medium transition ${
+                        sentenceSourceTab === "topics"
+                          ? "bg-[#1d1d1f] text-white shadow-2xs"
+                          : "text-[#696a6d]"
+                      }`}
+                    >
+                      12 大主题真句池（{totalUniqueSentences.toLocaleString()} 句）
+                    </button>
                     <button
                       type="button"
                       onClick={() => setSentenceSourceTab("books")}
-                      className={`rounded-full px-3.5 py-1 font-medium transition ${
+                      className={`rounded-full px-3 py-1 font-medium transition ${
                         sentenceSourceTab === "books"
                           ? "bg-[#1d1d1f] text-white shadow-2xs"
                           : "text-[#696a6d]"
                       }`}
                     >
-                      全站 24 本词库例句（91,503 句）
+                      24 本词库按章抽句
                     </button>
                     <button
                       type="button"
                       onClick={() => setSentenceSourceTab("packs")}
-                      className={`rounded-full px-3.5 py-1 font-medium transition ${
+                      className={`rounded-full px-3 py-1 font-medium transition ${
                         sentenceSourceTab === "packs"
                           ? "bg-[#1d1d1f] text-white shadow-2xs"
                           : "text-[#696a6d]"
                       }`}
                     >
-                      精选场景金句包（6 套 · 168 句）
+                      精选金句包（168 句）
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSentenceSourceTab("custom")}
+                      className={`rounded-full px-3 py-1 font-medium transition ${
+                        sentenceSourceTab === "custom"
+                          ? "bg-[#0066d6] text-white shadow-2xs"
+                          : "text-[#696a6d]"
+                      }`}
+                    >
+                      自定义贴文断句（无限）
                     </button>
                   </div>
                   {sentenceSourceTab === "books" && sentenceBookMeta && (
                     <span className="text-[11px] text-[#52525b]">
-                      本书含 <strong className="text-[#0066d6]">{sentenceBookMeta.total_sentences.toLocaleString()}</strong> 条中英双语句 · 共{" "}
+                      本书含 <strong className="text-[#0066d6]">{sentenceBookMeta.total_sentences.toLocaleString()}</strong> 条去重双语句 · 共{" "}
                       <strong>{sentenceBookMeta.total_chapters}</strong> 组
                     </span>
                   )}
                 </div>
 
-                {sentenceSourceTab === "books" ? (
+                {sentenceSourceTab === "topics" ? (
+                  <div className="space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <input
+                        value={topicSearchQ}
+                        onChange={(e) => setTopicSearchQ(e.target.value)}
+                        placeholder="输入任意英文/中文关键词精准搜句（如 climate / student / 经济，留空则按所选主题随机抽）…"
+                        className="glass-input h-10 flex-1 rounded-full px-4 text-xs outline-none"
+                      />
+                      <div className="inline-flex items-center gap-1 rounded-full bg-black/[0.05] p-1 text-xs">
+                        {[10, 15, 25, 40].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setSentenceCount(n)}
+                            className={`rounded-full px-2.5 py-1 font-medium transition ${
+                              sentenceCount === n ? "bg-[#1d1d1f] text-white" : "text-[#52525b]"
+                            }`}
+                          >
+                            {n}句
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {(sentenceTopics.length
+                        ? sentenceTopics
+                        : [
+                            { id: "all", name: "全库去重真句总池", tagline: "横跨 24 本词库去重双语句", count: 12463 },
+                            { id: "daily", name: "日常口语与生活场景", tagline: "家庭、社交、餐饮、出行高频句", count: 497 },
+                            { id: "biz", name: "经济、商业与消费", tagline: "市场、物价、金融、贸易句", count: 488 },
+                            { id: "law", name: "社会治理、政策与法律", tagline: "政府政策、法规、公共议题句", count: 412 },
+                            { id: "work", name: "职场、面试与项目管理", tagline: "团队、薪资、合同、截止期句", count: 407 },
+                            { id: "env", name: "环保、自然与气候", tagline: "能源、生态、污染、气候句", count: 386 },
+                          ]
+                      ).map((tp) => {
+                        const active = selectedTopicId === tp.id;
+                        return (
+                          <button
+                            key={tp.id}
+                            type="button"
+                            onClick={() => setSelectedTopicId(tp.id)}
+                            className={`rounded-2xl border p-3.5 text-left transition ${
+                              active
+                                ? "border-[#0066d6] bg-[#0066d6]/[0.08] shadow-2xs"
+                                : "border-black/[0.07] bg-white/75 hover:bg-white"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <strong className="text-xs font-semibold text-[#101113]">{tp.name}</strong>
+                              <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0055b8]">
+                                {tp.count.toLocaleString()} 句
+                              </span>
+                            </div>
+                            <p className="mt-1 truncate text-[11px] text-[#696a6d]">{tp.tagline}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={sentenceLoading}
+                      onClick={startTopicSentenceSession}
+                      className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white disabled:opacity-50"
+                    >
+                      {sentenceLoading
+                        ? "正在从 12,463 句真句池抽取…"
+                        : `抽取 ${sentenceCount} 句开始${
+                            sentenceSubMode === "recite"
+                              ? "句子默写"
+                              : sentenceSubMode === "listen"
+                              ? "整句精听"
+                              : sentenceSubMode === "cloze"
+                              ? "语义挖空听写"
+                              : "标记式精听"
+                          }`}
+                    </button>
+                  </div>
+                ) : sentenceSourceTab === "custom" ? (
+                  <div className="space-y-3">
+                    <p className="text-xs text-[#52525b]">
+                      粘贴任意英文文章、雅思听力原文、外刊段落或 TED 演讲稿，系统会自动按标点切分成逐句精听任务（也支持每行 <code>英文句子 | 中文翻译</code> 格式导入双语默写！）。
+                    </p>
+                    <textarea
+                      rows={5}
+                      value={customArticleText}
+                      onChange={(e) => setCustomArticleText(e.target.value)}
+                      placeholder="例如直接粘贴整段英文新闻、雅思听力文本，或每行写：The shuttle departs every 15 minutes. | 摆渡车每 15 分钟发车一次。"
+                      className="w-full rounded-2xl border border-black/[0.12] bg-white/85 p-3.5 font-en-display text-sm leading-relaxed outline-none focus:border-[#0066d6]"
+                    />
+                    <button
+                      type="button"
+                      onClick={startCustomArticleSession}
+                      className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white"
+                    >
+                      一键自动断句并立即开始精听 / 挖空
+                    </button>
+                  </div>
+                ) : sentenceSourceTab === "books" ? (
                   <div className="space-y-3.5">
                     <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
                       <div>

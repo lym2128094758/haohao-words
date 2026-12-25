@@ -335,14 +335,18 @@ export const practiceApi = {
       { method: "DELETE" }
     ),
   getSentences: (params: {
-    vocab: string;
+    vocab?: string;
+    topic?: string;
+    q?: string;
     mode?: "chapter" | "random";
     chapter?: number;
     chapterSize?: number;
     limit?: number;
   }) => {
     const sp = new URLSearchParams();
-    sp.set("vocab", params.vocab);
+    if (params.vocab) sp.set("vocab", params.vocab);
+    if (params.topic) sp.set("topic", params.topic);
+    if (params.q) sp.set("q", params.q);
     if (params.mode) sp.set("mode", params.mode);
     if (params.chapter) sp.set("chapter", String(params.chapter));
     if (params.chapterSize) sp.set("chapterSize", String(params.chapterSize));
@@ -360,6 +364,14 @@ export const practiceApi = {
       };
     }>(`/practice/sentences?${sp.toString()}`, { cache: "no-store" });
   },
+  getSentenceTopics: () =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        total_unique_sentences: number;
+        topics: { id: string; name: string; tagline: string; count: number }[];
+      };
+    }>(`/practice/sentences?meta=topics`, { cache: "no-store" }),
   generateVocabTest: (count: 24 | 36 | 60 = 24) =>
     apiRequest<{
       success: boolean;

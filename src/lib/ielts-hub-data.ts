@@ -234,6 +234,108 @@ export const IELTS_WRITING_PROMPTS: IeltsWritingPrompt[] = [
       "细节段 2（东侧与新增设施）：保留安静学习区并新增屋顶咖啡区。",
     ],
   },
+  {
+    id: "t2_housing_cities",
+    task: "Task 2",
+    category: "城市规划与住房",
+    minWords: 250,
+    recommendedMinutes: 40,
+    title: "大城市住房短缺：建高楼还是建卫星城",
+    prompt:
+      "To solve the housing shortage in major cities, some argue governments should build taller apartment blocks in urban centers, while others believe creating new satellite towns in the countryside is better. Discuss both views and give your opinion.",
+    keyVocab: ["urban density", "infrastructure strain", "satellite towns", "greenbelt", "viable compromise"],
+    outline: [
+      "引言：引入城市住房压力背景 + 亮出平衡立场。",
+      "主体段 1（市中心高密度住宅）：缩短通勤距离、依托既有地铁与医疗设施，但易加剧绿地缩减与拥堵。",
+      "主体段 2（郊区卫星城）：居住空间更宽敞、房价更友好，但前提是配套高速轨道与就业机会。",
+      "结论：结合公共交通导向开发（TOD），双向并举最为务实。",
+    ],
+  },
+  {
+    id: "t2_screen_children",
+    task: "Task 2",
+    category: "儿童成长与电子设备",
+    minWords: 250,
+    recommendedMinutes: 40,
+    title: "儿童过度使用电子屏幕的原因与对策",
+    prompt:
+      "Children today spend far more hours looking at screens than playing outdoors. What are the main causes of this shift, and what practical measures can parents and schools take to address it?",
+    keyVocab: ["sedentary lifestyle", "algorithmic design", "outdoor recreation", "cognitive fatigue", "screen-free rituals"],
+    outline: [
+      "引言：点出屏幕时长激增现象，预告将剖析成因并提出家庭+学校对策。",
+      "主体段 1（成因）：算法强反馈短视频吸引、双职工家长无暇陪伴、城市安全户外空间不足。",
+      "主体段 2（对策）：家庭设立无屏晚餐与睡前习惯；学校增加每日户外体育与社团活动。",
+      "结论：唯有家庭示范与校园环境双管齐下，才能帮孩子重拾线下探索。",
+    ],
+  },
+  {
+    id: "t2_tourism_heritage",
+    task: "Task 2",
+    category: "旅游与文化遗产保护",
+    minWords: 250,
+    recommendedMinutes: 40,
+    title: "大众旅游对古迹保护利大于弊还是弊大于利",
+    prompt:
+      "International tourism brings significant revenue to historic cities, yet massive crowds often damage fragile monuments and displace local residents. Do the benefits outweigh the drawbacks?",
+    keyVocab: ["overtourism", "conservation funding", "fragile heritage", "timed entry quotas", "sustainable tourism"],
+    outline: [
+      "引言：承认旅游收入助力修复古迹，但强调无序扩张会导致不可逆破坏。",
+      "主体段 1（经济与文化收益）：门票与消费直接反哺文物修缮、创造服务业岗位、促进跨文化交流。",
+      "主体段 2（过度旅游隐患与治理）：拥挤磨损古建筑、推高本地房租 → 通过分时预约限流与淡季分流化解。",
+      "结论：只要辅以科学限流监管，旅游业即可实现经济与遗产双赢。",
+    ],
+  },
+  {
+    id: "t2_fast_fashion",
+    task: "Task 2",
+    category: "消费与环保责任",
+    minWords: 250,
+    recommendedMinutes: 40,
+    title: "快时尚污染应由企业还是消费者负责",
+    prompt:
+      "The fast-fashion industry generates enormous textile waste every year. Some believe clothing manufacturers should bear primary responsibility, whereas others think consumers must change their shopping habits. Discuss both views and give your opinion.",
+    keyVocab: ["textile waste", "planned obsolescence", "supply-chain accountability", "mindful consumption", "circular economy"],
+    outline: [
+      "引言：指出快时尚引发的纺织垃圾问题，提出「企业负主责、消费者共同推动」的观点。",
+      "主体段 1（制造商责任）：企业主导廉价化纤生产与高频上新营销，理应强制回收与标注碳足迹。",
+      "主体段 2（消费者力量）：消费者的购买投票决定市场方向，理性购买耐穿衣物与二手循环能倒逼转型。",
+      "结论：监管约束企业生产端 + 消费者转向品质消费，缺一不可。",
+    ],
+  },
+  {
+    id: "t1_recycling_process",
+    task: "Task 1",
+    category: "A类 · 流程图 Process",
+    minWords: 150,
+    recommendedMinutes: 20,
+    title: "塑料瓶回收再造流程图（7 个步骤）",
+    prompt:
+      "Describe the process by which used plastic bottles are recycled into new products: Collection from bins → Sorting by colour and resin type → Compressing into blocks → Crushing into small flakes → Washing and drying → Heating into pellets → Moulding into new bottles or textiles.",
+    keyVocab: ["collected and transported", "sorted according to", "compressed into bales", "washed thoroughly", "melted into pellets"],
+    outline: [
+      "改写题干：说明该图展示废旧塑料瓶从回收到再造的完整闭环流程。",
+      "Overview 总览段：共 7 个主要线性步骤，可分为「分类清洗」与「热熔重塑」两大阶段。",
+      "细节段 1（步骤 1–4）：收集、按颜色材质分拣、压块运输、粉碎成薄片并清洗烘干。",
+      "细节段 2（步骤 5–7）：高温熔化造粒，最终注塑成型为新瓶或再生纤维（注意全程多用被动语态！）。",
+    ],
+  },
+  {
+    id: "t1_transport_table",
+    task: "Task 1",
+    category: "A类 · 表格数据对比",
+    minWords: 150,
+    recommendedMinutes: 20,
+    title: "四座城市通勤方式占比对比表",
+    prompt:
+      "Compare weekday commuting shares across four cities: Tokyo (Rail 64%, Bus 12%, Car 14%, Bike/Walk 10%); Amsterdam (Bike/Walk 46%, Rail 24%, Car 22%, Bus 8%); London (Rail 42%, Car 28%, Bus 18%, Bike/Walk 12%); Houston (Car 82%, Bus 9%, Rail 5%, Bike/Walk 4%).",
+    keyVocab: ["dominated by", "by stark contrast", "highest proportion", "accounted for merely", "sustainable commuting"],
+    outline: [
+      "改写题干：对比四座国际化城市工作日通勤方式的结构差异。",
+      "Overview 总览段：东京和伦敦高度依赖轨道交通，阿姆斯特丹慢行比例一枝独秀，而休斯顿几乎完全由私家车主导。",
+      "细节段 1（轨交与慢行主导城市）：重点对比东京 64% 轨交、伦敦 42% 轨交与阿姆斯特丹 46% 步行/骑行。",
+      "细节段 2（私家车极端对比）：突出休斯顿 82% 私家车占比与仅 4% 慢行比例的强烈反差。",
+    ],
+  },
 ];
 
 export const WRITING_REVIEW_TAGS = [
@@ -495,6 +597,143 @@ export const IELTS_SPEAKING_TOPICS: IeltsSpeakingTopic[] = [
       { phrase: "render routine tasks obsolete", meaning: "让重复性工作被淘汰" },
       { phrase: "transferable skills", meaning: "可迁移能力" },
       { phrase: "strike a pragmatic balance", meaning: "取得务实的平衡" },
+    ],
+  },
+  {
+    id: "sp_p2_book_movie",
+    part: "Part 2",
+    category: "物品/作品题卡",
+    title: "Describe a book or documentary that changed your perspective",
+    prompt: "Describe a book, article, or documentary that made you see a topic differently.",
+    bullets: [
+      "What it was about",
+      "When and why you came across it",
+      "What surprised you the most",
+      "And explain how it influenced your thinking",
+    ],
+    followUps: [
+      "Why do documentaries often feel more memorable than textbook chapters?",
+      "Do people today have shorter attention spans for long-form reading?",
+    ],
+    band6Idea:
+      "讲一部关于海洋塑料污染或人工智能历史的纪录片，画面很震撼，看完开始减少使用一次性塑料。",
+    band75Idea:
+      "点出它打破了你原本的单一假设（challenged my naive assumption），并用具体一幕镜头支撑观点，再自然过渡到日常生活中的微小改变（sparked a lasting shift in my daily habits）。",
+    usefulCollocations: [
+      { phrase: "challenge my assumption", meaning: "颠覆我原本的预设" },
+      { phrase: "an eye-opening narrative", meaning: "令人大开眼界的叙事" },
+      { phrase: "stick with me ever since", meaning: "自那以后一直铭记在心" },
+    ],
+  },
+  {
+    id: "sp_p2_journey",
+    part: "Part 2",
+    category: "事件/旅行题卡",
+    title: "Describe a memorable journey or trip that didn't go as planned",
+    prompt: "Describe a trip or journey that involved an unexpected change of plan.",
+    bullets: [
+      "Where you were going",
+      "What went wrong unexpectedly",
+      "How you handled the situation",
+      "And explain how you felt about it afterwards",
+    ],
+    followUps: [
+      "Do you prefer carefully planned itineraries or spontaneous travel?",
+      "How has navigation technology changed the way people travel?",
+    ],
+    band6Idea:
+      "讲一次去海边旅游遇到暴雨误了火车，临时改去附近古镇住了一晚，反而发现一家很好吃的小馆。",
+    band75Idea:
+      "用「A blessing in disguise（塞翁失马）」贯穿故事线，先渲染当时的手忙脚乱（caught completely off guard），再转折到意外邂逅的温暖细节。",
+    usefulCollocations: [
+      { phrase: "a blessing in disguise", meaning: "因祸得福 / 塞翁失马" },
+      { phrase: "caught off guard", meaning: "措手不及" },
+      { phrase: "make the most of a setback", meaning: "化挫折为转机" },
+    ],
+  },
+  {
+    id: "sp_p2_goal_achieved",
+    part: "Part 2",
+    category: "经历/成就题卡",
+    title: "Describe a long-term goal you worked hard to achieve",
+    prompt: "Describe an ambitious goal you set for yourself and managed to accomplish.",
+    bullets: [
+      "What the goal was",
+      "Why it mattered to you",
+      "What obstacles you encountered along the way",
+      "And explain how achieving it felt",
+    ],
+    band6Idea:
+      "讲坚持每天背单词或跑步备战半程马拉松，一开始很累想放弃，最后坚持下来很有成就感。",
+    band75Idea:
+      "分享具体拆解策略（reverse-engineered the deadline into manageable daily sprints），强调复利效应（quiet compounding）带来的踏实自信而非一时兴奋。",
+    usefulCollocations: [
+      { phrase: "break it into manageable milestones", meaning: "拆解为可控里程碑" },
+      { phrase: "hit a plateau", meaning: "遇到平台期/瓶颈" },
+      { phrase: "a deep sense of fulfilment", meaning: "深沉的成就感" },
+    ],
+  },
+  {
+    id: "sp_p1_hometown",
+    part: "Part 1",
+    category: "家乡与居住地",
+    title: "Hometown, Neighbourhood & Local Changes",
+    prompt: "Where are you from? What do you like most about your neighbourhood, and how has it changed recently?",
+    bullets: [
+      "Is your hometown a good place for young people to live?",
+      "What has changed the most in your city over the past five years?",
+      "Would you like to live there in the future?",
+    ],
+    band6Idea:
+      "介绍家乡地理位置、美食和交通便利，最近几年修了很多公园和地铁，生活越来越舒服。",
+    band75Idea:
+      "用「Fast-paced yet liveable（快节奏却宜居）」精准定调，举一个身边小变化（tree-lined riverside walkways），自然带出新旧交融的城市质感。",
+    usefulCollocations: [
+      { phrase: "a vibrant blend of old and new", meaning: "新旧交融的活力风貌" },
+      { phrase: "within easy reach", meaning: "近在咫尺 / 交通便利" },
+      { phrase: "undergo rapid transformation", meaning: "经历快速蜕变" },
+    ],
+  },
+  {
+    id: "sp_p1_music_focus",
+    part: "Part 1",
+    category: "音乐与专注",
+    title: "Music, Podcasts & Concentration",
+    prompt: "What kind of music do you usually listen to? Do you listen to audio while studying or commuting?",
+    bullets: [
+      "Has your taste in music changed since you were a teenager?",
+      "Do you prefer live concerts or listening with headphones?",
+      "What helps you stay focused when noise is around you?",
+    ],
+    band6Idea:
+      "学习时喜欢听没有歌词的轻音乐，通勤时听播客或英文精听，现场演唱会气氛更好。",
+    band75Idea:
+      "区分不同任务的听觉需求（instrumental lo-fi beats for deep focus vs. upbeat tracks for jogging），表达自然且富有画面感。",
+    usefulCollocations: [
+      { phrase: "drown out background noise", meaning: "隔绝背景噪音" },
+      { phrase: "get me in the zone", meaning: "让我迅速进入专注状态" },
+      { phrase: "eclectic taste in music", meaning: "涉猎广泛的音乐品味" },
+    ],
+  },
+  {
+    id: "sp_p3_urban_env",
+    part: "Part 3",
+    category: "城市与环保思辨",
+    title: "Urban Green Spaces & Environmental Responsibility",
+    prompt: "Should cities reserve prime downtown land for parks even when housing is expensive? Who should pay for green infrastructure?",
+    bullets: [
+      "先给核心立场：公园不是奢侈品，而是隐形公共健康基础设施",
+      "从长期经济账分析（降低热岛效应、减少医疗支出、提升区域吸引力）",
+      "提出政府主导 + 企业赞助/绿债的多元融资方案",
+    ],
+    band6Idea:
+      "虽然市中心地价很贵，但公园能让大家散步放松、净化空气，政府应该留出绿化空间。",
+    band75Idea:
+      "把公园重新定义为「Essential civic infrastructure rather than a decorative luxury」，指出短视开发透支长期宜居度，展现成熟的政策思辨。",
+    usefulCollocations: [
+      { phrase: "short-sighted urban development", meaning: "短视的城市开发" },
+      { phrase: "mitigate the urban heat island effect", meaning: "缓解城市热岛效应" },
+      { phrase: "essential civic infrastructure", meaning: "不可或缺的市政基础设施" },
     ],
   },
 ];

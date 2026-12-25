@@ -36,8 +36,9 @@ import {
   WRITING_REVIEW_TAGS,
 } from "@/lib/ielts-hub-data";
 import { speakWord } from "@/lib/speech";
+import { practiceApi } from "@/lib/api-client";
 
-type HubTab = "overview" | "writing" | "speaking";
+type HubTab = "overview" | "sentences" | "writing" | "speaking";
 
 function formatClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -48,6 +49,52 @@ function formatClock(sec: number): string {
 
 export default function IeltsCenterPage() {
   const [tab, setTab] = useState<HubTab>("overview");
+
+  // --- Tab Sentences: Live 12,463-Sentence Explorer inside /ielts ---
+  const [ieltsTopics, setIeltsTopics] = useState<
+    { id: string; name: string; tagline: string; count: number }[]
+  >([]);
+  const [selectedIeltsTopic, setSelectedIeltsTopic] = useState<string>("all");
+  const [sentSearch, setSentSearch] = useState<string>("");
+  const [sentItems, setSentItems] = useState<any[]>([]);
+  const [sentTotal, setSentTotal] = useState<number>(12463);
+  const [sentLoading, setSentLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (tab !== "sentences") return;
+    practiceApi
+      .getSentenceTopics()
+      .then((res) => setIeltsTopics(res.data?.topics || []))
+      .catch(() => {});
+  }, [tab]);
+
+  useEffect(() => {
+    if (tab !== "sentences") return;
+    let alive = true;
+    setSentLoading(true);
+    const t = setTimeout(() => {
+      practiceApi
+        .getSentences({
+          topic: selectedIeltsTopic,
+          q: sentSearch.trim() || undefined,
+          mode: "random",
+          limit: 24,
+        })
+        .then((res) => {
+          if (!alive) return;
+          setSentItems(res.data?.items || []);
+          setSentTotal(res.data?.total_sentences || 0);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (alive) setSentLoading(false);
+        });
+    }, 180);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [tab, selectedIeltsTopic, sentSearch]);
 
   // --- Tab 1: Official Band Score Calculator ---
   const [listenCorrect, setListenCorrect] = useState<number>(28);
@@ -210,9 +257,10 @@ export default function IeltsCenterPage() {
           <div className="inline-flex rounded-full bg-black/[0.05] p-1 text-xs">
             {(
               [
-                { id: "overview", label: "总览 & 算分诊断", icon: Calculator },
-                { id: "writing", label: "写作模拟 (T1/T2)", icon: FileEdit },
-                { id: "speaking", label: "口语题卡模拟", icon: Mic },
+                { id: "overview", label: "总览 & 算分", icon: Calculator },
+                { id: "sentences", label: "1.2万精听句库", icon: Headphones },
+                { id: "writing", label: "写作模拟 (12套)", icon: FileEdit },
+                { id: "speaking", label: "口语题卡 (12套)", icon: Mic },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -504,13 +552,114 @@ export default function IeltsCenterPage() {
         </div>
       )}
 
+      {/* ================= TAB: 12,463-SENTENCE IELTS EXPLORER ================= */}
+      {tab === "sentences" && (
+        <section className="glass-panel rounded-[30px] p-6 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[#101113]">
+                全库去重精听双语句库（当前匹配{" "}
+                <span className="font-mono text-[#0055b8]">{sentTotal.toLocaleString()}</span> 句）
+              </h2>
+              <p className="mt-0.5 text-xs text-[#696a6d]">
+                点击任意句子立刻听英音/美音朗读，也可按 11 大主题或关键词检索，一键进入整句默写与语义挖空
+              </p>
+            </div>
+            <Link
+              href="/practice?mode=sentence"
+              className="glass-btn-dark inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-white"
+            >
+              <PenTool className="h-3.5 w-3.5" /> 进入整句精听 / 自定义贴文断句 →
+            </Link>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <input
+              value={sentSearch}
+              onChange={(e) => setSentSearch(e.target.value)}
+              placeholder="搜索任意英文词或中文场景（如 climate / university / 价格 / 交通）…"
+              className="glass-input h-10 flex-1 min-w-[220px] rounded-full px-4 text-xs outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setSentLoading(true);
+                practiceApi
+                  .getSentences({
+                    topic: selectedIeltsTopic,
+                    q: sentSearch.trim() || undefined,
+                    mode: "random",
+                    limit: 24,
+                  })
+                  .then((r) => {
+                    setSentItems(r.data?.items || []);
+                    setSentTotal(r.data?.total_sentences || 0);
+                  })
+                  .finally(() => setSentLoading(false));
+              }}
+              className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#101113]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> 换一批 24 句
+            </button>
+          </div>
+
+          {ieltsTopics.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {ieltsTopics.map((tp) => (
+                <button
+                  key={tp.id}
+                  type="button"
+                  onClick={() => setSelectedIeltsTopic(tp.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    selectedIeltsTopic === tp.id
+                      ? "bg-[#1d1d1f] text-white"
+                      : "glass-pill text-[#52525b]"
+                  }`}
+                >
+                  {tp.name} ({tp.count.toLocaleString()})
+                </button>
+              ))}
+            </div>
+          )}
+
+          {sentLoading ? (
+            <p className="py-12 text-center text-xs text-[#696a6d]">正在加载双语句库…</p>
+          ) : (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {sentItems.map((item) => (
+                <div key={item.id} className="glass-card rounded-2xl p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="rounded-full bg-[#0066d6]/12 px-2.5 py-0.5 font-en-display text-[11px] font-semibold text-[#0055b8]">
+                      {item.word} {item.phonetic}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => speakWord(item.example, { accent: "en-GB", rate: 0.95 })}
+                      className="glass-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] text-[#0066d6]"
+                    >
+                      <Volume2 className="h-3 w-3" /> 英音朗读
+                    </button>
+                  </div>
+                  <p className="mt-2 font-en-display text-sm font-medium leading-relaxed text-[#101113]">
+                    {item.example}
+                  </p>
+                  <p className="mt-1 text-xs text-[#696a6d]">{item.example_cn}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* ================= TAB 2: IELTS WRITING SIMULATOR (TASK 1 & TASK 2) ================= */}
       {tab === "writing" && (
         <div className="grid gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
           {/* Prompt Picker Sidebar */}
           <aside className="space-y-3">
             <div className="glass-panel rounded-[26px] p-4">
-              <p className="text-xs font-semibold text-[#696a6d]">高频机考写作题库（6 套）</p>
+              <p className="text-xs font-semibold text-[#696a6d]">
+                高频机考写作题库（{IELTS_WRITING_PROMPTS.length} 套）
+              </p>
               <div className="mt-3 space-y-2">
                 {IELTS_WRITING_PROMPTS.map((p) => {
                   const active = p.id === activePrompt.id;
@@ -753,7 +902,9 @@ export default function IeltsCenterPage() {
       {tab === "speaking" && (
         <div className="grid gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
           <aside className="glass-panel h-fit rounded-[26px] p-4">
-            <p className="text-xs font-semibold text-[#696a6d]">当季高频口语题卡（6 套）</p>
+            <p className="text-xs font-semibold text-[#696a6d]">
+              当季高频口语题卡（{IELTS_SPEAKING_TOPICS.length} 套）
+            </p>
             <div className="mt-3 space-y-2">
               {IELTS_SPEAKING_TOPICS.map((t) => {
                 const active = t.id === activeTopic.id;
