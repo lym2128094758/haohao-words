@@ -24,9 +24,10 @@ import {
 } from "@/lib/vocab-test-bank";
 import { speakWord } from "@/lib/speech";
 import { playFeedbackTone } from "@/lib/dictation-grader";
+import { practiceApi } from "@/lib/api-client";
 
 type TrackKind = "reading" | "listening";
-type TestLength = 24 | 60;
+type TestLength = 24 | 36 | 60;
 
 interface SavedTestRecord {
   date: string;
@@ -60,6 +61,8 @@ export default function VocabTestPage() {
   const [length, setLength] = useState<TestLength>(24);
   const [phase, setPhase] = useState<"lobby" | "testing" | "result">("lobby");
   const [items, setItems] = useState<VocabTestItem[]>([]);
+  const [poolSize, setPoolSize] = useState<number>(0);
+  const [loadingTest, setLoadingTest] = useState(false);
   const [idx, setIdx] = useState(0);
   const [results, setResults] = useState<{ band: 1 | 2 | 3 | 4 | 5 | 6; isCorrect: boolean }[]>([]);
   const [estimate, setEstimate] = useState<VocabEstimate | null>(null);
@@ -97,8 +100,23 @@ export default function VocabTestPage() {
     }
   }, [phase, track, current]);
 
-  const startTest = () => {
-    const picked = buildSessionItems(length);
+  const startTest = async () => {
+    setLoadingTest(true);
+    let picked: VocabTestItem[] = [];
+    try {
+      const res = await practiceApi.generateVocabTest(length);
+      if (res.data?.items?.length) {
+        picked = res.data.items;
+        setPoolSize(res.data.total_pool || 0);
+      }
+    } catch {
+      picked = [];
+    } finally {
+      setLoadingTest(false);
+    }
+    if (!picked.length) {
+      picked = buildSessionItems(length === 36 ? 24 : length);
+    }
     setItems(picked);
     setIdx(0);
     setResults([]);
@@ -259,19 +277,25 @@ export default function VocabTestPage() {
               </button>
             </div>
 
-            <h2 className="mt-6 text-base font-semibold text-[#101113]">2. 选择题量精度</h2>
-            <div className="mt-3 flex flex-wrap gap-2.5">
+            <h2 className="mt-6 text-base font-semibold text-[#101113]">
+              2. 选择题量精度{" "}
+              <span className="ml-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                直连全站分级大纲词池 · 每次随机不重样
+              </span>
+            </h2>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
               {(
                 [
                   { n: 24, title: "24 题极速测", sub: "约 1.5 分钟 · 6 阶每阶 4 词" },
-                  { n: 60, title: "60 题精准测", sub: "约 4 分钟 · 6 阶全量 60 词" },
+                  { n: 36, title: "36 题标准测", sub: "约 2.5 分钟 · 6 阶每阶 6 词" },
+                  { n: 60, title: "60 题精准测", sub: "约 4 分钟 · 6 阶每阶 10 词" },
                 ] as const
               ).map((opt) => (
                 <button
                   key={opt.n}
                   type="button"
                   onClick={() => setLength(opt.n)}
-                  className={`flex-1 rounded-2xl border p-3.5 text-left transition ${
+                  className={`rounded-2xl border p-3.5 text-left transition ${
                     length === opt.n
                       ? "border-[#1d1d1f] bg-[#1d1d1f] text-white"
                       : "border-black/[0.08] bg-white/75 text-[#101113] hover:bg-white"
@@ -287,12 +311,20 @@ export default function VocabTestPage() {
 
             <button
               type="button"
+              disabled={loadingTest}
               onClick={startTest}
-              className="glass-btn-dark mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-white"
+              className="glass-btn-dark mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-white disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              开始 {track === "reading" ? "阅读" : "听力"}词汇量评测（{length} 题）
+              {loadingTest
+                ? "正在从全站 6 阶大纲词库抽题…"
+                : `开始 ${track === "reading" ? "阅读" : "听力"}词汇量评测（${length} 题）`}
             </button>
+            {poolSize > 0 && (
+              <p className="mt-2 text-center text-[11px] text-emerald-700">
+                动态分层词池已就绪：共 {poolSize.toLocaleString()} 个去重分级真词
+              </p>
+            )}
 
             <p className="mt-3 text-center text-[11px] text-[#8e8e93]">
               提示：不认识的词请直接点「以上都不认识」（快捷键 5），避免瞎猜导致估算偏高。

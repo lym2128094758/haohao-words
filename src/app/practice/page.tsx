@@ -174,6 +174,17 @@ function PracticeInner() {
   );
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [sentenceSubMode, setSentenceSubMode] = useState<SentenceSubMode>("recite");
+  const [sentenceSourceTab, setSentenceSourceTab] = useState<"books" | "packs">("books");
+  const [sentenceBookId, setSentenceBookId] = useState<string>("ielts-high");
+  const [sentenceBookScope, setSentenceBookScope] = useState<"chapter" | "random">("chapter");
+  const [sentenceChapterIdx, setSentenceChapterIdx] = useState<number>(1);
+  const [sentenceCount, setSentenceCount] = useState<number>(12);
+  const [sentenceBookMeta, setSentenceBookMeta] = useState<{
+    total_sentences: number;
+    total_chapters: number;
+    book_name: string;
+  } | null>(null);
+  const [sentenceLoading, setSentenceLoading] = useState<boolean>(false);
   const [selectedSentencePackId, setSelectedSentencePackId] = useState<string>(
     CURATED_SENTENCE_PACKS[0].id
   );
@@ -558,6 +569,76 @@ function PracticeInner() {
     }
   };
 
+  // Load metadata (sentence count & chapters) when browsing 24-book bilingual sentence bank
+  useEffect(() => {
+    if (mode !== "sentence" || sentenceSourceTab !== "books") return;
+    let alive = true;
+    practiceApi
+      .getSentences({ vocab: sentenceBookId, mode: "chapter", chapter: 1, chapterSize: sentenceCount })
+      .then((res) => {
+        if (!alive) return;
+        setSentenceBookMeta({
+          total_sentences: res.data.total_sentences,
+          total_chapters: res.data.total_chapters,
+          book_name: res.data.book_name,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [mode, sentenceSourceTab, sentenceBookId, sentenceCount]);
+
+  // Start sentence practice from ANY of the 24 full books (91,503 bilingual sentences!)
+  const startBookSentenceSession = useCallback(async () => {
+    setSentenceLoading(true);
+    try {
+      const res = await practiceApi.getSentences({
+        vocab: sentenceBookId,
+        mode: sentenceBookScope,
+        chapter: sentenceChapterIdx,
+        chapterSize: sentenceCount,
+        limit: sentenceCount,
+      });
+      const data = res.data;
+      if (!data?.items?.length) {
+        toast.error("该词库当前范围内没有可用的中英双语例句");
+        return;
+      }
+      setClozeAnswers({});
+      setLabelAttributions([]);
+      setLabelSessionLog([]);
+      const subLabel =
+        sentenceSubMode === "recite"
+          ? "看中文默写句"
+          : sentenceSubMode === "listen"
+          ? "听音写整句"
+          : sentenceSubMode === "cloze"
+          ? "语义挖空听写"
+          : "标记式精听";
+      await launchSessionWithWords({
+        list: data.items,
+        vocabTag: sentenceBookId,
+        label: `${data.book_name} · ${
+          sentenceBookScope === "chapter" ? `第 ${data.chapter_index} 组例句` : "随机双语句"
+        } (${subLabel})`,
+        overrideMode: "sentence",
+      });
+    } catch {
+      toast.error("加载双语例句失败，请重试");
+    } finally {
+      setSentenceLoading(false);
+    }
+  }, [
+    launchSessionWithWords,
+    sentenceBookId,
+    sentenceBookScope,
+    sentenceChapterIdx,
+    sentenceCount,
+    sentenceSubMode,
+    toast,
+  ]);
+
   // Start a curated sentence dictation/recitation pack
   const startSentencePack = useCallback(
     async (packId: string) => {
@@ -565,10 +646,18 @@ function PracticeInner() {
       if (pack.ieltsModeDefault && !cfg.ieltsNumberMode) {
         updateCfg({ ieltsNumberMode: true });
       }
+      const subLabel =
+        sentenceSubMode === "recite"
+          ? "看中文默写句"
+          : sentenceSubMode === "listen"
+          ? "听音写整句"
+          : sentenceSubMode === "cloze"
+          ? "语义挖空听写"
+          : "标记式精听";
       await launchSessionWithWords({
         list: pack.items,
         vocabTag: `__sentence_${pack.id}__`,
-        label: `${pack.name} · ${sentenceSubMode === "recite" ? "看中文默写句" : "听音写整句"}`,
+        label: `${pack.name} · ${subLabel}`,
         overrideMode: "sentence",
       });
     },
@@ -1535,51 +1624,226 @@ function PracticeInner() {
                   </div>
                 )}
 
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {CURATED_SENTENCE_PACKS.map((pack) => {
-                    const active = selectedSentencePackId === pack.id;
-                    return (
-                      <button
-                        key={pack.id}
-                        type="button"
-                        onClick={() => setSelectedSentencePackId(pack.id)}
-                        className={`rounded-2xl border p-4 text-left transition ${
-                          active
-                            ? "border-[#0066d6] bg-[#0066d6]/[0.07] shadow-2xs"
-                            : "border-black/[0.08] bg-white/80 hover:bg-white"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="text-xs font-semibold text-[#101113]">{pack.name}</strong>
-                          <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#52525b]">
-                            {pack.items.length} 句
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[11px] text-[#696a6d]">{pack.tagline}</p>
-                      </button>
-                    );
-                  })}
+                {/* Source Switcher: 24 Books (91,503 Bilingual Sentences) vs 4 Curated Packs */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3">
+                  <div className="inline-flex rounded-full bg-black/[0.05] p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSentenceSourceTab("books")}
+                      className={`rounded-full px-3.5 py-1 font-medium transition ${
+                        sentenceSourceTab === "books"
+                          ? "bg-[#1d1d1f] text-white shadow-2xs"
+                          : "text-[#696a6d]"
+                      }`}
+                    >
+                      全站 24 本词库例句（91,503 句）
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSentenceSourceTab("packs")}
+                      className={`rounded-full px-3.5 py-1 font-medium transition ${
+                        sentenceSourceTab === "packs"
+                          ? "bg-[#1d1d1f] text-white shadow-2xs"
+                          : "text-[#696a6d]"
+                      }`}
+                    >
+                      精选场景金句包（4 套）
+                    </button>
+                  </div>
+                  {sentenceSourceTab === "books" && sentenceBookMeta && (
+                    <span className="text-[11px] text-[#52525b]">
+                      本书含 <strong className="text-[#0066d6]">{sentenceBookMeta.total_sentences.toLocaleString()}</strong> 条中英双语句 · 共{" "}
+                      <strong>{sentenceBookMeta.total_chapters}</strong> 组
+                    </span>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setClozeAnswers({});
-                    setLabelAttributions([]);
-                    setLabelSessionLog([]);
-                    startSentencePack(selectedSentencePackId);
-                  }}
-                  className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white"
-                >
-                  开始本组句子
-                  {sentenceSubMode === "recite"
-                    ? "看义默写"
-                    : sentenceSubMode === "listen"
-                    ? "整句精听"
-                    : sentenceSubMode === "cloze"
-                    ? "语义挖空听写"
-                    : "标记式精听"}
-                </button>
+                {sentenceSourceTab === "books" ? (
+                  <div className="space-y-3.5">
+                    <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                      <div>
+                        <label className="block text-xs font-medium text-[#696a6d]">
+                          从任意公共词库提取双语例句
+                        </label>
+                        <div className="mt-1.5">
+                          <GlassSelect
+                            ariaLabel="选择双语例句词库"
+                            variant="field"
+                            value={sentenceBookId}
+                            onChange={(v) => {
+                              setSentenceBookId(v);
+                              setSentenceChapterIdx(1);
+                            }}
+                            options={books.map((b) => ({
+                              value: b.id,
+                              label: b.name,
+                              badge: `${Number(b.total_words).toLocaleString()} 词`,
+                            }))}
+                          />
+                        </div>
+                      </div>
+                      <div className="inline-flex h-11 items-center rounded-2xl bg-black/[0.045] p-1">
+                        <button
+                          type="button"
+                          onClick={() => setSentenceBookScope("chapter")}
+                          className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
+                            sentenceBookScope === "chapter"
+                              ? "bg-white text-[#101113] shadow-xs"
+                              : "text-[#696a6d]"
+                          }`}
+                        >
+                          按组顺序精听
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSentenceBookScope("random")}
+                          className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
+                            sentenceBookScope === "random"
+                              ? "bg-white text-[#101113] shadow-xs"
+                              : "text-[#696a6d]"
+                          }`}
+                        >
+                          全书随机抽句
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/75 p-3.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[#696a6d]">每组句数：</span>
+                        {[8, 12, 18, 25].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => {
+                              setSentenceCount(n);
+                              setSentenceChapterIdx(1);
+                            }}
+                            className={`rounded-full px-3 py-1 font-medium transition ${
+                              sentenceCount === n
+                                ? "bg-[#1d1d1f] text-white"
+                                : "bg-black/[0.05] text-[#52525b]"
+                            }`}
+                          >
+                            {n} 句
+                          </button>
+                        ))}
+                      </div>
+
+                      {sentenceBookScope === "chapter" && sentenceBookMeta && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[#696a6d]">选择组号：</span>
+                          <button
+                            type="button"
+                            disabled={sentenceChapterIdx <= 1}
+                            onClick={() => setSentenceChapterIdx((c) => Math.max(1, c - 1))}
+                            className="glass-pill h-7 rounded-full px-2.5 disabled:opacity-40"
+                          >
+                            上一组
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            max={sentenceBookMeta.total_chapters}
+                            value={sentenceChapterIdx}
+                            onChange={(e) =>
+                              setSentenceChapterIdx(
+                                Math.max(
+                                  1,
+                                  Math.min(
+                                    sentenceBookMeta.total_chapters,
+                                    Number(e.target.value) || 1
+                                  )
+                                )
+                              )
+                            }
+                            className="glass-input h-7 w-16 rounded-lg text-center font-mono text-xs outline-none"
+                          />
+                          <span className="text-[#8e8e93]">/ {sentenceBookMeta.total_chapters}</span>
+                          <button
+                            type="button"
+                            disabled={sentenceChapterIdx >= sentenceBookMeta.total_chapters}
+                            onClick={() =>
+                              setSentenceChapterIdx((c) =>
+                                Math.min(sentenceBookMeta.total_chapters, c + 1)
+                              )
+                            }
+                            className="glass-pill h-7 rounded-full px-2.5 disabled:opacity-40"
+                          >
+                            下一组
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={sentenceLoading}
+                      onClick={startBookSentenceSession}
+                      className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white disabled:opacity-50"
+                    >
+                      {sentenceLoading
+                        ? "正在提取双语例句…"
+                        : `开始「${sentenceBookMeta?.book_name || sentenceBookId}」${
+                            sentenceSubMode === "recite"
+                              ? "看义默写"
+                              : sentenceSubMode === "listen"
+                              ? "整句精听"
+                              : sentenceSubMode === "cloze"
+                              ? "语义挖空听写"
+                              : "标记式精听"
+                          }`}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {CURATED_SENTENCE_PACKS.map((pack) => {
+                        const active = selectedSentencePackId === pack.id;
+                        return (
+                          <button
+                            key={pack.id}
+                            type="button"
+                            onClick={() => setSelectedSentencePackId(pack.id)}
+                            className={`rounded-2xl border p-4 text-left transition ${
+                              active
+                                ? "border-[#0066d6] bg-[#0066d6]/[0.07] shadow-2xs"
+                                : "border-black/[0.08] bg-white/80 hover:bg-white"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <strong className="text-xs font-semibold text-[#101113]">{pack.name}</strong>
+                              <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#52525b]">
+                                {pack.items.length} 句
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-[#696a6d]">{pack.tagline}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClozeAnswers({});
+                        setLabelAttributions([]);
+                        setLabelSessionLog([]);
+                        startSentencePack(selectedSentencePackId);
+                      }}
+                      className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white"
+                    >
+                      开始本组句子
+                      {sentenceSubMode === "recite"
+                        ? "看义默写"
+                        : sentenceSubMode === "listen"
+                        ? "整句精听"
+                        : sentenceSubMode === "cloze"
+                        ? "语义挖空听写"
+                        : "标记式精听"}
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
             <>

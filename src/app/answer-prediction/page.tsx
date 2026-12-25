@@ -217,9 +217,298 @@ const QUESTIONS: PredictionQuestion[] = [
       { id: "date", label: "日期或数字", valid: false, reason: "与 make trains much ___ 句法冲突。" },
     ],
   },
+  {
+    id: 11,
+    section: "Part 1",
+    topic: "社区诊所预约",
+    limitHint: "ONE WORD AND/OR A NUMBER",
+    beforeBlank: "Patient's residential address: 28 ",
+    afterBlank: " Avenue, Northbridge.",
+    answer: "Hawthorn",
+    altAnswers: ["Maple", "Oakwood"],
+    fullSentence: "Patient's residential address: 28 Hawthorn Avenue, Northbridge.",
+    tip: "数字 + ___ + Avenue / Road / Street 必考「街道专有名词」，听音时做好听拼写（spelling）的准备！",
+    options: [
+      { id: "street", label: "街道专有名词（可能需要听字母拼写）", valid: true, reason: "28 ___ Avenue 是最经典的英式地址格式，中间为街名。" },
+      { id: "postcode", label: "邮编（如 NW3 4AB）", valid: false, reason: "邮编位于地址末尾，不会夹在门牌号和 Avenue 之间。" },
+      { id: "verb", label: "动词过去式", valid: false, reason: "地址栏不填动词。" },
+      { id: "price", label: "货币金额", valid: false, reason: "与居住地址无关。" },
+    ],
+  },
+  {
+    id: 12,
+    section: "Part 1",
+    topic: "暑期帆船体验课",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Course price includes wetsuit, life jacket, and hot ",
+    afterBlank: " after sailing.",
+    answer: "lunch",
+    altAnswers: ["drinks", "soup", "snacks"],
+    fullSentence: "Course price includes wetsuit, life jacket, and hot lunch after sailing.",
+    tip: "hot ___ after sailing 且前无冠词，锁定「不可数饮食名词（lunch / soup / tea）」或「复数饮食名词（drinks / snacks）」。",
+    options: [
+      { id: "food_uncount", label: "不可数餐饮名词（如 lunch / soup / coffee）", valid: true, reason: "hot 修饰餐饮且无冠词，不可数食物/饮品最自然。" },
+      { id: "food_pl", label: "复数餐饮名词（如 drinks / meals / snacks）", valid: true, reason: "语法上 hot drinks / hot meals 同样完全合法。" },
+      { id: "sing_eq", label: "单数可数装备词（如 helmet）", valid: false, reason: "前面没有冠词 a，且 hot 不修饰装备。" },
+      { id: "adv", label: "副词", valid: false, reason: "hot 是形容词，后需接中心名词。" },
+    ],
+  },
+  {
+    id: 13,
+    section: "Part 1",
+    topic: "图书证遗失补办",
+    limitHint: "ONE WORD AND/OR A NUMBER",
+    beforeBlank: "The replacement card will be ready to collect on ",
+    afterBlank: " afternoon.",
+    answer: "Thursday",
+    altAnswers: ["Friday", "Tuesday"],
+    fullSentence: "The replacement card will be ready to collect on Thursday afternoon.",
+    tip: "on ___ afternoon 必考「星期几（Monday–Sunday）」或具体某一天，注意不要把字母拼错（尤其是 Wednesday / Thursday / Tuesday）！",
+    options: [
+      { id: "weekday", label: "星期名词（如 Thursday / Friday）", valid: true, reason: "介词 on + ___ + afternoon 几乎 100% 考星期几。" },
+      { id: "month", label: "月份（如 October）", valid: false, reason: "月份用 in October，不与 afternoon 直接搭配。" },
+      { id: "place", label: "楼层或房间号", valid: false, reason: "afternoon 前需要时间词而非地点。" },
+      { id: "adj", label: "形容词（如 sunny）", valid: false, reason: "取卡时间需要明确星期几而非天气形容词。" },
+    ],
+  },
+  {
+    id: 14,
+    section: "Part 1",
+    topic: "二手家具集市",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "The antique dining table is made of solid ",
+    afterBlank: " with six matching chairs.",
+    answer: "oak",
+    altAnswers: ["pine", "wood", "mahogany"],
+    fullSentence: "The antique dining table is made of solid oak with six matching chairs.",
+    tip: "made of solid ___ 考家具/工艺品材质（不可数材质名词：oak / pine / wood / brass / silver）。",
+    options: [
+      { id: "material", label: "不可数材质名词（如 oak / wood / steel）", valid: true, reason: "made of solid ___ 典型考查木材或金属材质。" },
+      { id: "pl_people", label: "职业复数名词", valid: false, reason: "made of 后接材料而非人物。" },
+      { id: "date", label: "具体年份", valid: false, reason: "solid 后接材质名词，不接年份。" },
+      { id: "verb_ing", label: "动词 -ing", valid: false, reason: "不符合 made of solid + 材质搭配。" },
+    ],
+  },
+  {
+    id: 15,
+    section: "Part 2",
+    topic: "古城艺术节导览",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Families with young children should avoid the evening ",
+    afterBlank: " because of loud fireworks.",
+    answer: "parade",
+    altAnswers: ["concert", "show", "performance"],
+    fullSentence: "Families with young children should avoid the evening parade because of loud fireworks.",
+    tip: "the evening ___ 锁定单数活动/演出名词，结合后面的 fireworks，指向户外节庆活动（parade / concert / carnival）。",
+    options: [
+      { id: "event_sing", label: "单数活动/演出名词（如 parade / concert）", valid: true, reason: "the evening ___ + loud fireworks 明确指向晚间节庆活动。" },
+      { id: "event_pl", label: "复数活动名词（如 concerts / shows）", valid: true, reason: "语法上 the evening concerts 同样可以合法填入空位。" },
+      { id: "adj", label: "形容词", valid: false, reason: "avoid 后需要宾语名词。" },
+      { id: "num", label: "纯数字", valid: false, reason: "evening 后不会接纯数字作宾语。" },
+    ],
+  },
+  {
+    id: 16,
+    section: "Part 2",
+    topic: "植物园温室改造",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "The glass roof was replaced to improve natural ",
+    afterBlank: " for tropical plants.",
+    answer: "ventilation",
+    altAnswers: ["lighting", "humidity", "drainage"],
+    fullSentence: "The glass roof was replaced to improve natural ventilation for tropical plants.",
+    tip: "improve natural ___ for plants：无冠词，锁定「不可数环境条件名词（ventilation / light / drainage / humidity）」。",
+    options: [
+      { id: "env_uncount", label: "不可数环境条件名词（如 ventilation / light）", valid: true, reason: "improve natural ___ + 无冠词，典型考通风/采光/排水等不可数名词。" },
+      { id: "pl_noun", label: "复数名词（如 conditions / habitats）", valid: true, reason: "语法上 improve natural conditions 也完全合法。" },
+      { id: "sing_noun", label: "单数可数名词（如 window）", valid: false, reason: "缺少冠词 a/the，不可填单数可数名词。" },
+      { id: "person", label: "人名或职位", valid: false, reason: "natural 不修饰人名。" },
+    ],
+  },
+  {
+    id: 17,
+    section: "Part 2",
+    topic: "电台职场播客",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "All new apprentices spend their first month shadowing a senior ",
+    afterBlank: " on site.",
+    answer: "engineer",
+    altAnswers: ["technician", "architect", "manager"],
+    fullSentence: "All new apprentices spend their first month shadowing a senior engineer on site.",
+    tip: "shadowing a senior ___：a + senior 铁定锁定「单数职业/岗位人物名词」。",
+    options: [
+      { id: "job_sing", label: "单数职业/职位名词（如 engineer / designer）", valid: true, reason: "shadow a senior ___ 意为跟随资深从业者见习，锁定单数职业名词。" },
+      { id: "job_pl", label: "复数职业名词（如 engineers）", valid: false, reason: "前面有不定冠词 a，排除复数。" },
+      { id: "place", label: "城市名称", valid: false, reason: "senior 不修饰城市名。" },
+      { id: "verb", label: "动词原形", valid: false, reason: "a senior 后必须接单数可数名词。" },
+    ],
+  },
+  {
+    id: 18,
+    section: "Part 2",
+    topic: "市中心交通新政",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Delivery vans are prohibited from entering the historic zone during ",
+    afterBlank: " hours.",
+    answer: "peak",
+    altAnswers: ["business", "morning", "shopping"],
+    fullSentence: "Delivery vans are prohibited from entering the historic zone during peak hours.",
+    tip: "during ___ hours 是高频固定搭配，空位需要「限定词/形容词/名词定语」（peak / rush / office / business / daytime）。",
+    options: [
+      { id: "mod_hours", label: "修饰 hours 的定语词（如 peak / business / morning）", valid: true, reason: "during ___ hours 需要时间属性限定词修饰 hours。" },
+      { id: "verb_past", label: "动词过去式", valid: false, reason: "不能直接放在 during 与 hours 之间。" },
+      { id: "adv", label: "方式副词（如 quickly）", valid: false, reason: "副词不能直接修饰名词 hours。" },
+      { id: "currency", label: "金额数字", valid: false, reason: "与限行时段无关。" },
+    ],
+  },
+  {
+    id: 19,
+    section: "Part 3",
+    topic: "心理学实验设计",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "The tutor warns that asking leading questions could introduce ",
+    afterBlank: " into the interview data.",
+    answer: "bias",
+    altAnswers: ["errors", "distortion", "noise"],
+    fullSentence: "The tutor warns that asking leading questions could introduce bias into the interview data.",
+    tip: "introduce ___ into data：科研实验高频搭配，考查「负面干扰类不可数名词（bias / distortion）」或「复数名词（errors）」。",
+    options: [
+      { id: "uncount_sci", label: "不可数科研术语（如 bias / distortion）", valid: true, reason: "introduce bias into data 是雅思 Part 3/4 极高频学术搭配。" },
+      { id: "pl_sci", label: "复数名词（如 errors / flaws）", valid: true, reason: "无冠词时 introduce errors into data 语法语义均通顺。" },
+      { id: "adj", label: "形容词（如 biased）", valid: false, reason: "introduce 是及物动词，需要名词宾语。" },
+      { id: "sing_sci", label: "单数可数名词（如 mistake）", valid: false, reason: "缺少冠词 a，单数可数名词不合法。" },
+    ],
+  },
+  {
+    id: 20,
+    section: "Part 3",
+    topic: "可持续包装课题",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Seaweed film dissolves rapidly, yet its high production ",
+    afterBlank: " prevents mass adoption.",
+    answer: "cost",
+    altAnswers: ["expense", "price", "complexity"],
+    fullSentence: "Seaweed film dissolves rapidly, yet its high production cost prevents mass adoption.",
+    tip: "注意后面的单数动词 prevents！说明空位主语必须是「单数名词或不可数名词」（production cost / expense），直接排除复数 costs！",
+    options: [
+      { id: "sing_uncount", label: "单数或不可数名词（如 cost / expense）", valid: true, reason: "谓语动词 prevents 为第三人称单数，严格要求主语为单数或不可数名词！" },
+      { id: "pl_noun", label: "复数名词（如 costs / prices）", valid: false, reason: "主谓一致陷阱！后面的动词是 prevents（单数），填入复数会语法错误。" },
+      { id: "adj", label: "形容词（如 expensive）", valid: false, reason: "its high production 后缺少中心名词作主语。" },
+      { id: "verb", label: "动词原形", valid: false, reason: "不能作 prevents 的主语。" },
+    ],
+  },
+  {
+    id: 21,
+    section: "Part 3",
+    topic: "建筑声学汇报",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "To test how sound bounces off curved ceilings, they built a scale ",
+    afterBlank: " out of cardboard.",
+    answer: "model",
+    altAnswers: ["replica", "prototype"],
+    fullSentence: "To test how sound bounces off curved ceilings, they built a scale model out of cardboard.",
+    tip: "a scale ___ out of cardboard：a + scale 固定搭配锁定单数名词 model / replica。",
+    options: [
+      { id: "sing_obj", label: "单数可数名词（如 model / replica）", valid: true, reason: "build a scale model 是建筑与工程类固定高频搭配。" },
+      { id: "pl_obj", label: "复数名词（如 models）", valid: false, reason: "前面有不定冠词 a，排除复数。" },
+      { id: "uncount", label: "不可数材料词（如 paper）", valid: false, reason: "前面有 a 且材料已在后面的 out of cardboard 给出。" },
+      { id: "adv", label: "副词", valid: false, reason: "a scale 后必须接单数名词。" },
+    ],
+  },
+  {
+    id: 22,
+    section: "Part 3",
+    topic: "语言习得研讨",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Children exposed to two languages early tend to show stronger cognitive ",
+    afterBlank: " in problem-solving tasks.",
+    answer: "flexibility",
+    altAnswers: ["control", "skills", "abilities"],
+    fullSentence: "Children exposed to two languages early tend to show stronger cognitive flexibility in problem-solving tasks.",
+    tip: "show stronger cognitive ___：形容词比较级 + 学术形容词后接「抽象不可数能力名词（flexibility / control）」或「复数名词（skills）」。",
+    options: [
+      { id: "abs_uncount", label: "抽象不可数名词（如 flexibility / control）", valid: true, reason: "cognitive flexibility / control 是心理学与教育学经典表达。" },
+      { id: "abs_pl", label: "复数能力名词（如 skills / abilities）", valid: true, reason: "无冠词时 cognitive skills 同样完全符合语法与语义。" },
+      { id: "verb", label: "动词原形", valid: false, reason: "stronger cognitive 后必须接名词。" },
+      { id: "date", label: "时间或年份", valid: false, reason: "与认知能力语义不符。" },
+    ],
+  },
+  {
+    id: 23,
+    section: "Part 4",
+    topic: "深海热泉生态讲座",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Instead of sunlight, bacteria near hydrothermal vents derive energy from ",
+    afterBlank: " dissolved in the water.",
+    answer: "minerals",
+    altAnswers: ["chemicals", "sulfur", "compounds"],
+    fullSentence: "Instead of sunlight, bacteria near hydrothermal vents derive energy from minerals dissolved in the water.",
+    tip: "derive energy from ___ dissolved in water：能溶解在水中的化学物质，且前无冠词，必为「复数物质名词（minerals / chemicals）」或「不可数物质名词（sulfur / methane）」。",
+    options: [
+      { id: "pl_chem", label: "复数物质名词（如 minerals / chemicals）", valid: true, reason: "无冠词且后接过去分词 dissolved，复数化学物质最贴切。" },
+      { id: "uncount_chem", label: "不可数物质名词（如 sulfur / gas / salt）", valid: true, reason: "语法与科学常识上不可数化学元素同样合法。" },
+      { id: "sing_chem", label: "单数可数名词（如 rock）", valid: false, reason: "缺少冠词，且 rock 不会 dissolved in water。" },
+      { id: "adj", label: "形容词", valid: false, reason: "介词 from 后需要名词作宾语。" },
+    ],
+  },
+  {
+    id: 24,
+    section: "Part 4",
+    topic: "工业革命制陶史",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Canal networks enabled pottery factories to transport fragile goods with far less ",
+    afterBlank: " than horse-drawn carts.",
+    answer: "breakage",
+    altAnswers: ["damage", "loss", "delay"],
+    fullSentence: "Canal networks enabled pottery factories to transport fragile goods with far less breakage than horse-drawn carts.",
+    tip: "关键语法锁死信号：**less + 不可数名词**！（可数复数要用 fewer，因此看到 far less 立刻锁定不可数名词 breakage / damage / cost！）",
+    options: [
+      { id: "uncount_less", label: "不可数名词（如 damage / breakage / delay）", valid: true, reason: "far less 后面语法上严格要求不可数名词！" },
+      { id: "pl_fewer", label: "复数可数名词（如 accidents / delays）", valid: false, reason: "语法陷阱：复数可数名词应搭配 fewer 而非 less。" },
+      { id: "adj", label: "形容词（如 broken）", valid: false, reason: "with far less 后缺少名词宾语。" },
+      { id: "person", label: "职业人物名", valid: false, reason: "语境谈易碎品运输损耗，非人物。" },
+    ],
+  },
+  {
+    id: 25,
+    section: "Part 4",
+    topic: "极地冰芯气候研究",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Tiny air bubbles trapped inside Antarctic ice preserve an accurate record of past ",
+    afterBlank: " levels.",
+    answer: "carbon",
+    altAnswers: ["oxygen", "methane", "pollution"],
+    fullSentence: "Tiny air bubbles trapped inside Antarctic ice preserve an accurate record of past carbon levels.",
+    tip: "past ___ levels：修饰 levels 的定语名词（气体/化学成分名：carbon / methane / oxygen / CO2），常为单数或不可数名词作定语。",
+    options: [
+      { id: "noun_mod", label: "物质/气体定语名词（如 carbon / oxygen / methane）", valid: true, reason: "air bubbles + past ___ levels 高度指向大气成分名词作定语。" },
+      { id: "verb_past", label: "动词过去式", valid: false, reason: "不能放在 past 与 levels 之间。" },
+      { id: "adv", label: "副词", valid: false, reason: "副词不能直接修饰名词 levels。" },
+      { id: "ord", label: "序数词（如 3rd）", valid: false, reason: "与冰芯气泡记录大气成分语义不符。" },
+    ],
+  },
+  {
+    id: 26,
+    section: "Part 4",
+    topic: "古代图书馆建筑史",
+    limitHint: "ONE WORD ONLY",
+    beforeBlank: "Thick limestone walls helped keep the manuscript vaults cool and ",
+    afterBlank: " throughout the Mediterranean summer.",
+    answer: "dry",
+    altAnswers: ["dark", "stable", "quiet"],
+    fullSentence: "Thick limestone walls helped keep the manuscript vaults cool and dry throughout the Mediterranean summer.",
+    tip: "keep + 宾语 + cool and ___：and 连接并列形容词原级，结合保护手稿（manuscript vaults），锁定环境状态形容词（dry / dark / stable）。",
+    options: [
+      { id: "adj_env", label: "形容词原级（与 cool 并列，如 dry / dark）", valid: true, reason: "cool and ___ 平行结构锁定形容词原级，描述手稿保存环境。" },
+      { id: "noun", label: "复数名词", valid: false, reason: "无法与形容词 cool 构成对称并列。" },
+      { id: "adv", label: "副词（如 dryly）", valid: false, reason: "keep sth. + adj. 宾补结构不用副词。" },
+      { id: "num", label: "百分比数字", valid: false, reason: "语法与搭配均不成立。" },
+    ],
+  },
 ];
 
 export default function AnswerPredictionPage() {
+  const [sectionFilter, setSectionFilter] = useState<"ALL" | "Part 1" | "Part 2" | "Part 3" | "Part 4">("ALL");
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
@@ -227,11 +516,15 @@ export default function AnswerPredictionPage() {
   const [onlyWrongMode, setOnlyWrongMode] = useState(false);
 
   const activeList = useMemo(() => {
-    if (!onlyWrongMode) return QUESTIONS;
+    const bySection =
+      sectionFilter === "ALL"
+        ? QUESTIONS
+        : QUESTIONS.filter((q) => q.section === sectionFilter);
+    if (!onlyWrongMode) return bySection;
     const wrongIds = new Set(records.filter((r) => !r.passed).map((r) => r.id));
-    const filtered = QUESTIONS.filter((q) => wrongIds.has(q.id));
-    return filtered.length ? filtered : QUESTIONS;
-  }, [onlyWrongMode, records]);
+    const filtered = bySection.filter((q) => wrongIds.has(q.id));
+    return filtered.length ? filtered : bySection;
+  }, [onlyWrongMode, records, sectionFilter]);
 
   const current = activeList[idx] || activeList[0];
   const isFinished = idx >= activeList.length;
@@ -295,8 +588,27 @@ export default function AnswerPredictionPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="glass-pill rounded-full px-3.5 py-1.5 text-[#52525b]">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex rounded-full bg-black/[0.05] p-1">
+            {(["ALL", "Part 1", "Part 2", "Part 3", "Part 4"] as const).map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => {
+                  setSectionFilter(sec);
+                  setIdx(0);
+                  setSelected([]);
+                  setSubmitted(false);
+                }}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                  sectionFilter === sec ? "bg-[#1d1d1f] text-white" : "text-[#52525b]"
+                }`}
+              >
+                {sec === "ALL" ? `全部 (${QUESTIONS.length})` : sec}
+              </button>
+            ))}
+          </div>
+          <span className="glass-pill rounded-full px-3 py-1.5 text-[#52525b]">
             已达标 <strong className="text-emerald-700">{passedCount}</strong> / {QUESTIONS.length}
           </span>
           {wrongCount > 0 && (

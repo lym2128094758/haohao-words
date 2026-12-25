@@ -334,6 +334,42 @@ export const practiceApi = {
       `/practice/chapters?vocab=${encodeURIComponent(vocabId)}&size=${size}&chapter=${chapter}`,
       { method: "DELETE" }
     ),
+  getSentences: (params: {
+    vocab: string;
+    mode?: "chapter" | "random";
+    chapter?: number;
+    chapterSize?: number;
+    limit?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    sp.set("vocab", params.vocab);
+    if (params.mode) sp.set("mode", params.mode);
+    if (params.chapter) sp.set("chapter", String(params.chapter));
+    if (params.chapterSize) sp.set("chapterSize", String(params.chapterSize));
+    if (params.limit) sp.set("limit", String(params.limit));
+    return apiRequest<{
+      success: boolean;
+      data: {
+        vocab_id: string;
+        book_name: string;
+        total_sentences: number;
+        total_chapters: number;
+        chapter_index: number;
+        chapter_size: number;
+        items: any[];
+      };
+    }>(`/practice/sentences?${sp.toString()}`, { cache: "no-store" });
+  },
+  generateVocabTest: (count: 24 | 36 | 60 = 24) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        count: number;
+        total_pool: number;
+        band_sizes: Record<number, number>;
+        items: any[];
+      };
+    }>(`/vocab-test/generate?count=${count}`, { cache: "no-store" }),
   start: (
     vocabularyId: string,
     practiceType: string,

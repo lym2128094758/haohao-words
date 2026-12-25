@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeftRight,
   BarChart3,
   BookOpen,
   Command,
@@ -98,7 +99,8 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/reader") ||
     pathname.startsWith("/typing-game") ||
     pathname.startsWith("/vocab-test") ||
-    pathname.startsWith("/answer-prediction")
+    pathname.startsWith("/answer-prediction") ||
+    pathname.startsWith("/synonym-match")
   ) {
     return true;
   }
@@ -295,6 +297,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/typing-game", label: "123木头人打字", icon: Flame, desc: "反应闯关 + 机考 WPM" },
     { href: "/vocab-test", label: "双轨词汇量快测", icon: Gauge, desc: "阅读/听力测算+备考方案" },
     { href: "/answer-prediction", label: "答案词预判训练", icon: Compass, desc: "雅思听力考前词性预判" },
+    { href: "/synonym-match", label: "高频同义替换", icon: ArrowLeftRight, desc: "60 组真题同义替换速配" },
     { href: "/reader", label: "外刊文章提词", icon: FileText, desc: "粘贴真题自动标生词" },
     { href: "/flashcards", label: "FSRS 智能闪卡", icon: Layers, desc: "间隔记忆复习" },
     { href: "/ai-memory", label: "AI 情景剧场", icon: Sparkles, desc: "7 大题材微短剧" },
@@ -308,6 +311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/typing-game") ||
     pathname.startsWith("/vocab-test") ||
     pathname.startsWith("/answer-prediction") ||
+    pathname.startsWith("/synonym-match") ||
     pathname.startsWith("/flashcards") ||
     pathname.startsWith("/ai-memory") ||
     pathname.startsWith("/study-tools") ||

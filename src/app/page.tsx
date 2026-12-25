@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeftRight,
   ArrowRight,
   BarChart3,
   BookOpen,
@@ -372,20 +373,20 @@ export default function HomePage() {
             <span className="text-[11px] text-[#8e8e93]">零延迟免登录 · 听写、预判、测速、量表一站直达</span>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Link
             href="/practice?mode=sentence"
             className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0066d6]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#0055b8]">
-                <PenTool className="h-3 w-3" /> 句子精听 · 挖空
+                <PenTool className="h-3 w-3" /> 9.1 万双语句
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-[#0066d6]" />
             </div>
-            <p className="mt-2.5 text-sm font-semibold text-[#101113]">整句听默写 &amp; 标记精听</p>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">整句精听 &amp; 语义挖空</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              4 类语义挖空、多词等价批改、点词朗读与 3 级失分归因
+              直连 24 本词库双语句，支持 4 类挖空、多词批改与标记精听
             </p>
           </Link>
 
@@ -395,13 +396,13 @@ export default function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
-                <Flame className="h-3 w-3" /> 123 木头人打字
+                <Flame className="h-3 w-3" /> 12.5 万词打字
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-rose-600" />
             </div>
-            <p className="mt-2.5 text-sm font-semibold text-[#101113]">反应闯关 &amp; 机考 WPM 测速</p>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">123 木头人 &amp; WPM 测速</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              背身狂敲高频词、红灯瞬间刹车 + 雅思机考 5 档速度评级
+              24 本词书任意选词背身狂打 + 12 篇学术段 5 档速度评级
             </p>
           </Link>
 
@@ -411,13 +412,13 @@ export default function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
-                <Gauge className="h-3 w-3" /> 双轨词汇量快测
+                <Gauge className="h-3 w-3" /> 全库分级动态测
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-violet-600" />
             </div>
-            <p className="mt-2.5 text-sm font-semibold text-[#101113]">阅读/听力双测 &amp; 备考方案</p>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">双轨词汇量 &amp; 备考方案</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              6 频段估算真实词汇量，对标雅思分数并预警超负荷排期
+              阅读/听力动态不重样出题，对标雅思并预警超负荷排期
             </p>
           </Link>
 
@@ -427,13 +428,29 @@ export default function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                <Compass className="h-3 w-3" /> 答案词预判训练
+                <Compass className="h-3 w-3" /> Part 1–4 预判
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-emerald-700" />
             </div>
-            <p className="mt-2.5 text-sm font-semibold text-[#101113]">雅思听力考前词性锁定</p>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">雅思答案词预判训练</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              Part 1–4 真实语境多选预判，精准标出漏选、误选与考点心法
+              26 题分 Part 专练，精准标出漏选、误选与语法锁死心法
+            </p>
+          </Link>
+
+          <Link
+            href="/synonym-match"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                <ArrowLeftRight className="h-3 w-3" /> 60 组同义替换
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-amber-700" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">同义替换库 &amp; 速配测</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              6 大场景题面↔录音同义替换速览与连击配对训练
             </p>
           </Link>
         </div>

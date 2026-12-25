@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { playFeedbackTone } from "@/lib/dictation-grader";
 import { speakWord } from "@/lib/speech";
+import { vocabApi } from "@/lib/api-client";
+import { GlassSelect } from "@/components/GlassSelect";
 
 type ArenaTab = "squid" | "benchmark";
 type SquidPhase = "idle" | "green" | "yellow" | "red" | "won" | "eliminated";
@@ -101,18 +103,63 @@ const WORD_PACKS: { id: string; name: string; words: TypingWord[] }[] = [
 const BENCHMARK_PASSAGES = [
   {
     id: "ielts_task2",
-    title: "雅思写作 Task 2 高分范文段",
+    title: "雅思 Task 2 · 远程办公",
     text: "While remote work offers employees unprecedented flexibility and reduces urban commuting emissions, organizations must cultivate deliberate collaboration rituals so that spontaneous mentorship and team cohesion do not gradually erode.",
   },
   {
     id: "tech_ai",
-    title: "人工智能与教育外刊段",
+    title: "外刊科技 · AI 与批判思维",
     text: "Artificial intelligence has become an indispensable assistant in modern classrooms, yet critical thinking remains the decisive human advantage. Students who verify evidence and question assumptions will thrive in any technological era.",
   },
   {
     id: "green_city",
-    title: "城市可持续发展学术段",
+    title: "城市规划 · 可持续社区",
     text: "Practical policies are urgently needed to mitigate the environmental risks of rapid urban expansion. Investing in public transit, renewable energy, and accessible green spaces creates resilient neighborhoods for future generations.",
+  },
+  {
+    id: "public_health",
+    title: "公共健康 · 睡眠与专注力",
+    text: "Empirical research consistently demonstrates that chronic sleep deprivation impairs memory consolidation and emotional regulation. Establishing predictable evening routines is therefore one of the simplest ways to sustain cognitive performance.",
+  },
+  {
+    id: "economy_supply",
+    title: "经济学人 · 全球供应链",
+    text: "Overly concentrated supply chains leave major industries vulnerable to sudden geopolitical or climate shocks. Forward-looking companies now diversify regional suppliers rather than optimizing exclusively for the lowest short-term cost.",
+  },
+  {
+    id: "education_lifelong",
+    title: "高等教育 · 终身学习范式",
+    text: "As industries evolve at an accelerating pace, a single university degree no longer guarantees a forty-year career. Lifelong learning represents a pragmatic paradigm shift that equips graduates to adapt across disciplines.",
+  },
+  {
+    id: "marine_ecology",
+    title: "自然科学 · 海洋生态修复",
+    text: "Coastal seagrass meadows capture carbon far faster than tropical forests while shielding shorelines from storm erosion. Restoring degraded marine habitats requires coordinated regulations that balance local fisheries with long-term conservation.",
+  },
+  {
+    id: "architecture_museum",
+    title: "文化艺术 · 公共博物馆价值",
+    text: "Free admission to national museums democratizes cultural heritage and inspires curiosity among young visitors from every background. Digital archives further extend this reach, allowing scholars worldwide to inspect fragile manuscripts.",
+  },
+  {
+    id: "consumer_habits",
+    title: "社会现象 · 理性消费主义",
+    text: "Algorithmic advertising makes impulsive purchasing effortless, yet growing numbers of young adults embrace minimalist habits. Prioritizing durable craftsmanship over disposable trends lowers household waste and reduces financial anxiety.",
+  },
+  {
+    id: "space_exploration",
+    title: "前沿探索 · 商业航天协作",
+    text: "Reusable launch vehicles have dramatically reduced the expense of placing Earth-observation satellites into orbit. Accurate climate monitoring, disaster warning networks, and rural broadband now depend on this expanding orbital infrastructure.",
+  },
+  {
+    id: "psychology_habit",
+    title: "行为心理 · 微习惯与复利",
+    text: "Ambitious goals often collapse when motivation dips after the first enthusiastic week. By shrinking daily commitments into effortless five-minute rituals, learners build steady momentum that compounds into remarkable fluency over months.",
+  },
+  {
+    id: "energy_grid",
+    title: "能源转型 · 智能储能电网",
+    text: "Generating electricity from wind and solar panels has become remarkably affordable, yet matching intermittent supply with evening peak demand remains challenging. Large-scale battery arrays and flexible pricing policies are closing that gap.",
   },
 ];
 
@@ -223,11 +270,14 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-const TARGET_WORD_COUNT = 12;
+const DEFAULT_TARGET_WORD_COUNT = 12;
 
 export default function TypingGamePage() {
   const [tab, setTab] = useState<ArenaTab>("squid");
-  const [packId, setPackId] = useState(WORD_PACKS[0].id);
+  const [books, setBooks] = useState<any[]>([]);
+  const [selectedBookId, setSelectedBookId] = useState<string>("ielts-high");
+  const [targetWordCount, setTargetWordCount] = useState<number>(DEFAULT_TARGET_WORD_COUNT);
+  const [loadingWords, setLoadingWords] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>("standard");
   const [soundOn, setSoundOn] = useState(true);
   const [speakOnComplete, setSpeakOnComplete] = useState(true);
@@ -235,7 +285,7 @@ export default function TypingGamePage() {
   // Squid Game state
   const [phase, setPhase] = useState<SquidPhase>("idle");
   const [queue, setQueue] = useState<TypingWord[]>(() =>
-    WORD_PACKS[0].words.slice(0, TARGET_WORD_COUNT)
+    WORD_PACKS[0].words.slice(0, DEFAULT_TARGET_WORD_COUNT)
   );
   const [wordIdx, setWordIdx] = useState(0);
   const [typed, setTyped] = useState("");
@@ -267,6 +317,10 @@ export default function TypingGamePage() {
       const saved = Number(localStorage.getItem("haohao_squid_best_wpm") || "0");
       if (Number.isFinite(saved) && saved > 0) setBestRecordWpm(saved);
     }
+    vocabApi
+      .getVocabularies()
+      .then((res) => setBooks(res.data || []))
+      .catch(() => {});
   }, []);
 
   const clearTimers = useCallback(() => {
@@ -317,9 +371,30 @@ export default function TypingGamePage() {
     [clearTimers, difficulty, soundOn]
   );
 
-  const startSquidGame = useCallback(() => {
-    const pack = WORD_PACKS.find((p) => p.id === packId) || WORD_PACKS[0];
-    const picked = shuffle(pack.words).slice(0, TARGET_WORD_COUNT);
+  const startSquidGame = useCallback(async () => {
+    setLoadingWords(true);
+    let picked: TypingWord[] = [];
+    try {
+      const res = await vocabApi.getWords(selectedBookId, {
+        mode: "practice",
+        limit: Math.min(100, targetWordCount * 3),
+      });
+      const raw: any[] = res.data?.words || [];
+      picked = raw
+        .filter((w) => /^[A-Za-z-]{3,16}$/.test(String(w.word || "").trim()))
+        .slice(0, targetWordCount)
+        .map((w) => ({
+          word: String(w.word).trim(),
+          meaning: String(w.meaning || "").slice(0, 48),
+        }));
+    } catch {
+      picked = [];
+    } finally {
+      setLoadingWords(false);
+    }
+    if (picked.length < 5) {
+      picked = shuffle(WORD_PACKS[0].words).slice(0, targetWordCount);
+    }
     setQueue(picked);
     setWordIdx(0);
     setTyped("");
@@ -332,7 +407,7 @@ export default function TypingGamePage() {
     setFinishedAt(null);
     setShakeAlarm(false);
     schedulePhase("green");
-  }, [difficulty, packId, schedulePhase]);
+  }, [difficulty, schedulePhase, selectedBookId, targetWordCount]);
 
   const resetSquid = useCallback(() => {
     clearTimers();
@@ -597,27 +672,50 @@ export default function TypingGamePage() {
               : ""
           }`}
         >
-          {/* Top Metrics & Controls */}
+          {/* Top Metrics & Full 24-Book Controls */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              {WORD_PACKS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={phase !== "idle" && phase !== "won" && phase !== "eliminated"}
-                  onClick={() => setPackId(p.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-50 ${
-                    packId === p.id
-                      ? "bg-[#1d1d1f] text-white"
-                      : "bg-black/[0.05] text-[#52525b] hover:bg-black/[0.09]"
-                  }`}
-                >
-                  {p.name}
-                </button>
-              ))}
+              <div className="w-60 sm:w-72">
+                <GlassSelect
+                  ariaLabel="选择打字词书"
+                  variant="field"
+                  value={selectedBookId}
+                  onChange={(v) => setSelectedBookId(v)}
+                  options={
+                    books.length
+                      ? books.map((b) => ({
+                          value: b.id,
+                          label: b.name,
+                          badge: `${Number(b.total_words).toLocaleString()} 词`,
+                        }))
+                      : [
+                          { value: "ielts-high", label: "雅思高频词库", badge: "10,922 词" },
+                          { value: "cet4-core", label: "四级核心词库", badge: "5,164 词" },
+                        ]
+                  }
+                />
+              </div>
+              <div className="inline-flex rounded-full bg-black/[0.05] p-1 text-xs">
+                {[10, 15, 20, 30].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={phase !== "idle" && phase !== "won" && phase !== "eliminated"}
+                    onClick={() => setTargetWordCount(n)}
+                    className={`rounded-full px-2.5 py-1 font-medium transition disabled:opacity-50 ${
+                      targetWordCount === n ? "bg-[#1d1d1f] text-white" : "text-[#52525b]"
+                    }`}
+                  >
+                    {n}词
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 text-xs">
+              <span className="hidden rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-800 xl:inline">
+                已直连 24 本词库 · 125,760 词
+              </span>
               <button
                 type="button"
                 disabled={phase !== "idle" && phase !== "won" && phase !== "eliminated"}
@@ -778,11 +876,16 @@ export default function TypingGamePage() {
               {phase === "idle" || phase === "won" || phase === "eliminated" ? (
                 <button
                   type="button"
+                  disabled={loadingWords}
                   onClick={startSquidGame}
-                  className="glass-btn-dark inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold text-white"
+                  className="glass-btn-dark inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   <Play className="h-4 w-4" />
-                  {phase === "idle" ? "开始木头人挑战" : "再来一局"}
+                  {loadingWords
+                    ? "正在从词库抽词…"
+                    : phase === "idle"
+                    ? "开始木头人挑战"
+                    : "再来一局"}
                 </button>
               ) : (
                 <button
