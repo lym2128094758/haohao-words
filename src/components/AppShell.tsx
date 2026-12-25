@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   BarChart3,
+  BookMarked,
   BookOpen,
   Command,
   Compass,
@@ -14,6 +15,7 @@ import {
   Flame,
   FolderHeart,
   Gauge,
+  GraduationCap,
   Grid2x2,
   Layers,
   LogIn,
@@ -100,7 +102,9 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/typing-game") ||
     pathname.startsWith("/vocab-test") ||
     pathname.startsWith("/answer-prediction") ||
-    pathname.startsWith("/synonym-match")
+    pathname.startsWith("/synonym-match") ||
+    pathname.startsWith("/guides") ||
+    pathname.startsWith("/ielts")
   ) {
     return true;
   }
@@ -279,8 +283,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/ai-memory", label: "剧场", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
     { href: "/search", label: "查词", icon: Search, match: (p: string) => p.startsWith("/search") },
     { href: "/practice", label: "练习", icon: PenTool, match: (p: string) => p.startsWith("/practice") },
-    { href: "/study-tools/new-words", label: "生词错词", icon: Wrench, match: (p: string) => p.startsWith("/study-tools") },
-    { href: "/my-vocabularies", label: "我的词库", icon: FolderHeart, match: (p: string) => p.startsWith("/my-vocabularies") },
+    { href: "/ielts", label: "雅思", icon: GraduationCap, match: (p: string) => p.startsWith("/ielts") || p.startsWith("/answer-prediction") || p.startsWith("/synonym-match") },
+    { href: "/guides", label: "文档", icon: BookMarked, match: (p: string) => p.startsWith("/guides") },
+    { href: "/study-tools/new-words", label: "错词", icon: Wrench, match: (p: string) => p.startsWith("/study-tools") },
+    { href: "/my-vocabularies", label: "自建", icon: FolderHeart, match: (p: string) => p.startsWith("/my-vocabularies") },
     { href: "/statistics", label: "统计", icon: BarChart3, match: (p: string) => p.startsWith("/statistics") },
   ];
 
@@ -293,6 +299,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const mobileMoreItems = [
+    { href: "/guides", label: "备考知识文档", icon: BookMarked, desc: "四六级/考研/雅思/托福指南" },
+    { href: "/ielts", label: "雅思备考中心", icon: GraduationCap, desc: "算分器 + 写作 + 口语题卡" },
     { href: "/practice?mode=sentence", label: "句子精听/挖空", icon: PenTool, desc: "多词等价批改+标记精听" },
     { href: "/typing-game", label: "123木头人打字", icon: Flame, desc: "反应闯关 + 机考 WPM" },
     { href: "/vocab-test", label: "双轨词汇量快测", icon: Gauge, desc: "阅读/听力测算+备考方案" },
@@ -307,6 +315,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const mobileMoreActive =
+    pathname.startsWith("/guides") ||
+    pathname.startsWith("/ielts") ||
     pathname.startsWith("/reader") ||
     pathname.startsWith("/typing-game") ||
     pathname.startsWith("/vocab-test") ||

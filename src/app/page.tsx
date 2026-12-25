@@ -7,11 +7,13 @@ import {
   ArrowLeftRight,
   ArrowRight,
   BarChart3,
+  BookMarked,
   BookOpen,
   Compass,
   FileText,
   Flame,
   Gauge,
+  GraduationCap,
   Headphones,
   Layers,
   PenTool,
@@ -153,6 +155,18 @@ export default function HomePage() {
                   className="glass-pill-blue inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#1759a8]"
                 >
                   <FileText className="h-3.5 w-3.5" /> 外刊提生词
+                </Link>
+                <Link
+                  href="/guides"
+                  className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#101113]"
+                >
+                  <BookMarked className="h-3.5 w-3.5 text-[#0066d6]" /> 备考知识文档
+                </Link>
+                <Link
+                  href="/ielts"
+                  className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#101113]"
+                >
+                  <GraduationCap className="h-3.5 w-3.5 text-violet-600" /> 雅思专区
                 </Link>
               </div>
             )}
@@ -373,7 +387,7 @@ export default function HomePage() {
             <span className="text-[11px] text-[#8e8e93]">零延迟免登录 · 听写、预判、测速、量表一站直达</span>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Link
             href="/practice?mode=sentence"
             className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
@@ -386,7 +400,39 @@ export default function HomePage() {
             </div>
             <p className="mt-2.5 text-sm font-semibold text-[#101113]">整句精听 &amp; 语义挖空</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              直连 24 本词库双语句，支持 4 类挖空、多词批改与标记精听
+              直连 24 本词库双语句与 168 句场景金句，支持 4 类挖空与标记精听
+            </p>
+          </Link>
+
+          <Link
+            href="/ielts"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <GraduationCap className="h-3 w-3" /> 雅思一站式专区
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-emerald-700" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">算分器 · 写作 · 口语 · 预判</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              官方 A/G 算分、Task 1/2 写作诊断、Part 1–3 口语录音与听力诊断
+            </p>
+          </Link>
+
+          <Link
+            href="/guides"
+            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0066d6]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#0055b8]">
+                <BookMarked className="h-3 w-3" /> 6 大专题文档
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-[#0066d6]" />
+            </div>
+            <p className="mt-2.5 text-sm font-semibold text-[#101113]">全科英语备考知识库</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
+              科学背词法、四六级、考研熟词僻义、雅思、托福 GRE 与拼写语音避坑
             </p>
           </Link>
 
@@ -418,23 +464,7 @@ export default function HomePage() {
             </div>
             <p className="mt-2.5 text-sm font-semibold text-[#101113]">双轨词汇量 &amp; 备考方案</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              阅读/听力动态不重样出题，对标雅思并预警超负荷排期
-            </p>
-          </Link>
-
-          <Link
-            href="/answer-prediction"
-            className="glass-card group flex flex-col justify-between rounded-[22px] p-4"
-          >
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                <Compass className="h-3 w-3" /> Part 1–4 预判
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-emerald-700" />
-            </div>
-            <p className="mt-2.5 text-sm font-semibold text-[#101113]">雅思答案词预判训练</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              26 题分 Part 专练，精准标出漏选、误选与语法锁死心法
+              2 万去重词池阅读/听力动态出题，对标雅思并预警超负荷排期
             </p>
           </Link>
 
@@ -450,7 +480,7 @@ export default function HomePage() {
             </div>
             <p className="mt-2.5 text-sm font-semibold text-[#101113]">同义替换库 &amp; 速配测</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              6 大场景题面↔录音同义替换速览与连击配对训练
+              6 大场景题面↔录音同义替换速览与连击配对训练（零缺口 3 列）
             </p>
           </Link>
         </div>

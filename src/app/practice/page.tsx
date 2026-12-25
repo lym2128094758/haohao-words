@@ -1283,17 +1283,25 @@ function PracticeInner() {
               六大模式（含整句精听/语义挖空与雅思数字专项）· 章节顺序续学 · 24 条智能判题规则 · 错词草稿续练
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowSettings((v) => !v)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium transition ${
-              showSettings
-                ? "bg-[#1d1d1f] text-white"
-                : "glass-pill text-[#1d1d1f] hover:bg-white/90"
-            }`}
-          >
-            <Settings2 className="h-3.5 w-3.5" /> 听写与判题设置
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/guides"
+              className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[#101113] hover:bg-white/90"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#0066d6]" /> 备考方法文档
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowSettings((v) => !v)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium transition ${
+                showSettings
+                  ? "bg-[#1d1d1f] text-white"
+                  : "glass-pill text-[#1d1d1f] hover:bg-white/90"
+              }`}
+            >
+              <Settings2 className="h-3.5 w-3.5" /> 听写与判题设置
+            </button>
+          </div>
         </div>
 
         {/* Collapsible Apple Liquid Glass Dictation & Grader Settings Drawer */}
