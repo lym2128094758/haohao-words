@@ -202,6 +202,19 @@ export const ieltsAiApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  translateSentences: (sentences: string[]) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        items: { en: string; zh: string }[];
+        cached_count: number;
+        translated_count: number;
+      };
+      meta?: { remaining_quota?: number };
+    }>("/ai/translate-sentences", {
+      method: "POST",
+      body: JSON.stringify({ sentences }),
+    }),
 };
 
 export const vocabApi = {

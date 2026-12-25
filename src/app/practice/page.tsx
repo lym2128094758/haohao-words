@@ -25,7 +25,7 @@ import {
   VolumeX,
   XCircle,
 } from "lucide-react";
-import { personalVocabApi, practiceApi, studyToolsApi, vocabApi } from "@/lib/api-client";
+import { ieltsAiApi, personalVocabApi, practiceApi, studyToolsApi, vocabApi } from "@/lib/api-client";
 import {
   getSpeechPrefs,
   preloadWordAudio,
@@ -223,6 +223,8 @@ function PracticeInner() {
   const [topicSearchQ, setTopicSearchQ] = useState<string>("");
   const [customArticleText, setCustomArticleText] = useState<string>("");
   const [customHistory, setCustomHistory] = useState<CustomSentenceHistoryItem[]>([]);
+  const [translatingCustom, setTranslatingCustom] = useState<boolean>(false);
+  const [customTranslateHint, setCustomTranslateHint] = useState<string>("");
   const [sentenceBookId, setSentenceBookId] = useState<string>("ielts-high");
   const [sentenceBookScope, setSentenceBookScope] = useState<"chapter" | "random">("chapter");
   const [sentenceChapterIdx, setSentenceChapterIdx] = useState<number>(1);
@@ -796,6 +798,80 @@ function PracticeInner() {
       setSentenceLoading(false);
     }
   }, [launchSessionWithWords, selectedTopicId, sentenceCount, toast, topicSearchQ]);
+
+  // AI one-click bilingual translation for pasted custom English passages
+  const translateCustomArticle = useCallback(async () => {
+    setCustomTranslateHint("");
+    const raw = customArticleText.trim();
+    if (!raw) {
+      toast.error("请先粘贴一段英文原文");
+      return;
+    }
+    if (!user) {
+      setCustomTranslateHint("登录后即可一键补齐逐句中文翻译（免登录仍可直接听写/挖空）");
+      return;
+    }
+
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const hasPipes = lines.some((l) => l.includes("|") || l.includes("｜"));
+    const entries: { en: string; zh: string }[] = [];
+
+    if (hasPipes) {
+      for (const line of lines) {
+        const [enRaw, cnRaw] = line.split(/[|｜]/);
+        const en = (enRaw || "").trim();
+        if (en.split(/\s+/).length < 3 || !/[A-Za-z]{2,}/.test(en)) continue;
+        entries.push({ en, zh: (cnRaw || "").trim() });
+      }
+    } else {
+      const normalized = raw.replace(/\r?\n+/g, " ");
+      const sents = normalized
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.split(/\s+/).length >= 4 && /[A-Za-z]{2,}/.test(s));
+      for (const en of sents.slice(0, 30)) {
+        entries.push({ en, zh: "" });
+      }
+    }
+
+    if (!entries.length) {
+      toast.error("未识别出有效英文句子（每句至少 4 个英文词）");
+      return;
+    }
+
+    const needIndices = entries
+      .map((item, idx) => (!item.zh ? idx : -1))
+      .filter((idx) => idx >= 0)
+      .slice(0, 30);
+
+    if (!needIndices.length) {
+      toast.info("当前每句都已经有中文翻译啦，可以直接开始默写");
+      return;
+    }
+
+    setTranslatingCustom(true);
+    try {
+      const res = await ieltsAiApi.translateSentences(needIndices.map((i) => entries[i].en));
+      const translated = res.data?.items || [];
+      needIndices.forEach((origIdx, pos) => {
+        if (translated[pos]?.zh) {
+          entries[origIdx].zh = translated[pos].zh;
+        }
+      });
+      const formatted = entries
+        .map((e) => (e.zh ? `${e.en} | ${e.zh}` : e.en))
+        .join("\n");
+      setCustomArticleText(formatted);
+      setCustomHistory(saveCustomArticleHistory(formatted, entries.length));
+      toast.success(
+        `已补齐 ${translated.filter((x) => x.zh).length} 句中文翻译，可直接玩「看中文默写」`
+      );
+    } catch (err: any) {
+      setCustomTranslateHint(err?.message || "逐句翻译失败，请稍后重试");
+    } finally {
+      setTranslatingCustom(false);
+    }
+  }, [customArticleText, toast, user]);
 
   // Auto-split ANY pasted English article / listening transcript into sentences for instant dictation!
   const startCustomArticleSession = useCallback(async () => {
@@ -2185,13 +2261,37 @@ function PracticeInner() {
                       placeholder="例如直接粘贴整段英文新闻、雅思听力文本，或每行写：The shuttle departs every 15 minutes. | 摆渡车每 15 分钟发车一次。"
                       className="w-full rounded-2xl border border-black/[0.12] bg-white/85 p-3.5 font-en-display text-sm leading-relaxed outline-none focus:border-[#0066d6]"
                     />
-                    <button
-                      type="button"
-                      onClick={startCustomArticleSession}
-                      className="glass-btn-dark h-12 w-full rounded-full text-sm font-medium text-white"
-                    >
-                      自动断句并立即开始精听 / 挖空
-                    </button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <button
+                        type="button"
+                        disabled={translatingCustom || !customArticleText.trim()}
+                        onClick={translateCustomArticle}
+                        className="glass-pill-blue inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full px-5 text-sm font-medium text-[#1759a8] disabled:opacity-45"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {translatingCustom ? "正在补齐逐句中文翻译…" : "AI 补齐逐句中文翻译"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={startCustomArticleSession}
+                        className="glass-btn-dark h-12 flex-1 rounded-full px-5 text-sm font-medium text-white"
+                      >
+                        自动断句并立即开始精听 / 挖空
+                      </button>
+                    </div>
+                    {customTranslateHint && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-50/80 px-4 py-2 text-xs text-amber-900">
+                        <span>{customTranslateHint}</span>
+                        {!user && (
+                          <Link
+                            href="/login?next=%2Fpractice%3Fmode%3Dsentence%26source%3Dcustom"
+                            className="font-semibold text-[#0066d6] underline underline-offset-2"
+                          >
+                            去登录
+                          </Link>
+                        )}
+                      </div>
+                    )}
                     {customHistory.length > 0 && (
                       <div className="space-y-2 border-t border-black/[0.06] pt-3">
                         <p className="text-[11px] font-medium text-[#696a6d]">
