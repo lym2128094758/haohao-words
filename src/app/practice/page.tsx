@@ -63,6 +63,7 @@ import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 import type { WrongSentenceItem } from "@/components/PracticeWrongSentencesPanel";
+import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
 import {
   CustomSentenceHistoryItem,
   deleteCustomArticleHistory,
@@ -85,12 +86,25 @@ const PracticeWrongSentencesPanel = dynamic(
   }
 );
 
+const ConfusableTrainerPanel = dynamic(
+  () => import("@/components/ConfusableTrainerPanel"),
+  {
+    ssr: false,
+    loading: () => <p className="py-10 text-center text-xs text-[#696a6d]">正在加载形近易混词专练…</p>,
+  }
+);
+
+const ShadowingTrainer = dynamic(() => import("@/components/ShadowingTrainer"), {
+  ssr: false,
+  loading: () => <p className="py-10 text-center text-xs text-[#696a6d]">正在准备影子跟读节奏引擎…</p>,
+});
+
 const GUEST_WRONG_SENTENCES_KEY = "haohao_guest_wrong_sentences_v1";
 
 type SourceKind = "public" | "ielts_num" | "wrong" | "new" | "personal";
-type PracticeMode = "dictation" | "listen_choice" | "spelling" | "choice" | "sentence";
+type PracticeMode = "dictation" | "listen_choice" | "spelling" | "choice" | "sentence" | "confusable";
 type PublicScope = "chapter" | "random";
-type SentenceSubMode = "recite" | "listen" | "cloze" | "label";
+type SentenceSubMode = "recite" | "listen" | "cloze" | "label" | "shadowing";
 
 interface DictationConfig {
   accent: "en-US" | "en-GB";
@@ -204,12 +218,15 @@ function PracticeInner() {
     initialSource === "personal" ? initialVocab : ""
   );
   const [mode, setMode] = useState<PracticeMode>(
-    ["dictation", "listen_choice", "spelling", "choice", "sentence"].includes(initialModeParam)
+    ["dictation", "listen_choice", "spelling", "choice", "sentence", "confusable"].includes(
+      initialModeParam
+    )
       ? (initialModeParam as PracticeMode)
       : "dictation"
   );
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [sentenceSubMode, setSentenceSubMode] = useState<SentenceSubMode>("recite");
+  const [showConnectedInFeedback, setShowConnectedInFeedback] = useState<boolean>(true);
   const [sentenceSourceTab, setSentenceSourceTab] = useState<
     "topics" | "books" | "packs" | "custom" | "wrong_sentences"
   >("topics");
@@ -995,7 +1012,9 @@ function PracticeInner() {
           ? "听音写整句"
           : sentenceSubMode === "cloze"
           ? "语义挖空听写"
-          : "标记式精听";
+          : sentenceSubMode === "label"
+          ? "标记式精听"
+          : "影子跟读";
       await launchSessionWithWords({
         list: data.items,
         vocabTag: sentenceBookId,
@@ -1033,7 +1052,9 @@ function PracticeInner() {
           ? "听音写整句"
           : sentenceSubMode === "cloze"
           ? "语义挖空听写"
-          : "标记式精听";
+          : sentenceSubMode === "label"
+          ? "标记式精听"
+          : "影子跟读";
       await launchSessionWithWords({
         list: pack.items,
         vocabTag: `__sentence_${pack.id}__`,
@@ -1429,7 +1450,7 @@ function PracticeInner() {
       if (words[index + 1]?.word) preloadWordAudio(words[index + 1].word, cfg.accent);
       if (words[index + 2]?.word) preloadWordAudio(words[index + 2].word, cfg.accent);
     }
-    if (feedback === "idle") {
+    if (feedback === "idle" && !(mode === "sentence" && sentenceSubMode === "shadowing")) {
       startAudioLoopForWord(targetAudioText);
     }
     return () => {
@@ -1926,9 +1947,25 @@ function PracticeInner() {
         {/* SETUP VIEW */}
         {!sessionId ? (
           <div className="mt-6 space-y-5">
-            {/* 6 Modes Selector (clean 3x2 grid) */}
+            {/* 6 Modes Selector (clean 3x2 grid) + Confusable Trap Trainer Toggle */}
             <div>
-              <label className="block text-xs font-medium text-[#696a6d]">选择练习模式（6 大核心模式）</label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#696a6d]">
+                  选择练习模式（6 大核心模式）
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setMode(mode === "confusable" ? "dictation" : "confusable")}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition ${
+                    mode === "confusable"
+                      ? "bg-[#bd541d] text-white shadow-xs"
+                      : "glass-pill-blue text-[#1759a8]"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {mode === "confusable" ? "返回常规词句模式" : "形近易混词防踩坑专练"}
+                </button>
+              </div>
               <div className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {MODE_META.map((m) => (
                   <button
@@ -1990,8 +2027,10 @@ function PracticeInner() {
               </div>
             </div>
 
-            {/* Dedicated Sentence Dictation / Cloze / Label Listening Pack Panel when mode === "sentence" */}
-            {mode === "sentence" ? (
+            {/* Confusable Words Trap Trainer OR Sentence Pack Panel OR Standard Word Sources */}
+            {mode === "confusable" ? (
+              <ConfusableTrainerPanel accent={cfg.accent} />
+            ) : mode === "sentence" ? (
               <div className="space-y-4 rounded-[24px] border border-white/70 bg-white/60 p-5 backdrop-blur-md">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -2009,6 +2048,7 @@ function PracticeInner() {
                         { id: "listen", label: "听音写整句" },
                         { id: "cloze", label: "语义挖空听写" },
                         { id: "label", label: "标记式精听" },
+                        { id: "shadowing", label: "影子跟读" },
                       ] as const
                     ).map((sub) => (
                       <button
@@ -2068,6 +2108,12 @@ function PracticeInner() {
                 {sentenceSubMode === "label" && (
                   <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-2.5 text-[11px] text-amber-900">
                     标记式精听：点击任意单词立即朗读；听完直接按键盘 <strong>1 听懂 / 2 模糊 / 3 茫然</strong>，并可勾选失分原因（词汇量不足 / 语法复杂 / 语速过快）生成精听分布报告。
+                  </div>
+                )}
+
+                {sentenceSubMode === "shadowing" && (
+                  <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] px-4 py-2.5 text-[11px] text-emerald-900">
+                    影子跟读（Shadowing）：无需麦克风权限！真人英/美音逐词卡拉 OK 高亮领读 + 自动标注连读/弱读 + 留出 1.2 倍空白节奏条让你大声复述，读完自动切下一句。
                   </div>
                 )}
 
@@ -2214,7 +2260,9 @@ function PracticeInner() {
                               ? "整句精听"
                               : sentenceSubMode === "cloze"
                               ? "语义挖空听写"
-                              : "标记式精听"
+                              : sentenceSubMode === "label"
+                              ? "标记式精听"
+                              : "影子跟读"
                           }`}
                     </button>
                   </div>
@@ -2232,7 +2280,9 @@ function PracticeInner() {
                         ? "整句精听"
                         : sentenceSubMode === "cloze"
                         ? "语义挖空"
-                        : "标记精听"
+                        : sentenceSubMode === "label"
+                        ? "标记精听"
+                        : "影子跟读"
                     }
                     onRemove={removeWrongSentence}
                     onSynced={() => loadMeta()}
@@ -2471,7 +2521,9 @@ function PracticeInner() {
                               ? "整句精听"
                               : sentenceSubMode === "cloze"
                               ? "语义挖空听写"
-                              : "标记式精听"
+                              : sentenceSubMode === "label"
+                              ? "标记式精听"
+                              : "影子跟读"
                           }`}
                     </button>
                   </div>
@@ -2520,7 +2572,9 @@ function PracticeInner() {
                         ? "整句精听"
                         : sentenceSubMode === "cloze"
                         ? "语义挖空听写"
-                        : "标记式精听"}
+                        : sentenceSubMode === "label"
+                        ? "标记式精听"
+                        : "影子跟读"}
                     </button>
                   </>
                 )}
@@ -3094,8 +3148,37 @@ function PracticeInner() {
                   </p>
                 </div>
 
-                {/* SUB-MODE A: LABEL LISTENING (标记式精听) */}
-                {sentenceSubMode === "label" ? (
+                {/* SUB-MODE 0: SHADOWING RHYTHM TRAINER (影子跟读) */}
+                {sentenceSubMode === "shadowing" ? (
+                  <ShadowingTrainer
+                    sentence={current.example || current.word}
+                    translation={current.example_cn || current.meaning}
+                    nextSentence={words[index + 1]?.example}
+                    accent={cfg.accent}
+                    rate={cfg.playSpeed}
+                    index={index}
+                    total={words.length}
+                    onCompleteSentence={() => {
+                      setCorrectCount((c) => c + 1);
+                      setReviewItems((prev) => [
+                        ...prev,
+                        {
+                          word_id: current.id,
+                          word: current.word,
+                          phonetic: current.phonetic || "",
+                          meaning: current.meaning || "",
+                          example: current.example || "",
+                          example_cn: current.example_cn || "",
+                          user_answer: "完成跟读",
+                          is_correct: true,
+                          reportOk: true,
+                          payload: {},
+                        },
+                      ]);
+                      handleNext();
+                    }}
+                  />
+                ) : sentenceSubMode === "label" ? (
                   <div className="mt-4 space-y-4">
                     <div className="rounded-[24px] border border-black/[0.08] bg-white/80 p-5">
                       <p className="text-[11px] font-medium text-[#696a6d]">
@@ -3368,9 +3451,37 @@ function PracticeInner() {
                       })}
                     </div>
 
-                    <p className="mt-3 border-t border-black/[0.06] pt-2.5 font-en-display text-xs text-[#52525b]">
-                      标准原句：<strong className="text-[#101113]">{current.example}</strong>
-                    </p>
+                    <div className="mt-3 border-t border-black/[0.06] pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[#52525b]">
+                          标准原句与连读拆解：
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowConnectedInFeedback((v) => !v)}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                            showConnectedInFeedback
+                              ? "bg-[#0066d6]/12 text-[#0055b8]"
+                              : "bg-black/[0.05] text-[#52525b]"
+                          }`}
+                        >
+                          {showConnectedInFeedback ? "连读/弱读标音：开" : "显示连读/弱读标音"}
+                        </button>
+                      </div>
+                      {showConnectedInFeedback ? (
+                        <div className="mt-2">
+                          <ConnectedSpeechText
+                            sentence={current.example || current.word}
+                            accent={cfg.accent}
+                            rate={cfg.playSpeed}
+                          />
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 font-en-display text-sm font-semibold text-[#101113]">
+                          {current.example}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
               </>

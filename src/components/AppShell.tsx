@@ -52,6 +52,7 @@ import {
 import { AppTheme, applyThemeToDocument, getThemePref, setThemePref } from "@/lib/theme";
 import { AvatarSvg, BrandLogo } from "./AvatarSvg";
 import { useToast } from "./ToastProvider";
+import { SelectionLookupPopover } from "./SelectionLookupPopover";
 
 interface AppUser {
   id: number;
@@ -1062,6 +1063,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </form>
         </div>
       )}
+      {/* Global Double-Click / Selection Quick Word Lookup Popover */}
+      <SelectionLookupPopover />
     </AppContext.Provider>
   );
 }

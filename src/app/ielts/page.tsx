@@ -38,6 +38,7 @@ import {
 import { speakWord } from "@/lib/speech";
 import { ieltsAiApi, practiceApi } from "@/lib/api-client";
 import { useApp } from "@/components/AppShell";
+import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
 
 type HubTab = "overview" | "sentences" | "writing" | "speaking";
 
@@ -63,6 +64,7 @@ export default function IeltsCenterPage() {
   const [sentTotal, setSentTotal] = useState<number>(13749);
   const [sentPoolTotal, setSentPoolTotal] = useState<number>(13749);
   const [sentLoading, setSentLoading] = useState<boolean>(false);
+  const [showIeltsConnectedSpeech, setShowIeltsConnectedSpeech] = useState<boolean>(false);
 
   useEffect(() => {
     practiceApi
@@ -653,6 +655,19 @@ export default function IeltsCenterPage() {
             />
             <button
               type="button"
+              onClick={() => setShowIeltsConnectedSpeech((v) => !v)}
+              className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium transition ${
+                showIeltsConnectedSpeech
+                  ? "bg-[#0066d6] text-white"
+                  : "glass-pill text-[#0055b8]"
+              }`}
+              title="开启后自动标注辅元连读 ‿、吞音失爆 () 与功能词弱读"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {showIeltsConnectedSpeech ? "连读/弱读标音：开" : "连读/弱读标音"}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setSentLoading(true);
                 practiceApi
@@ -711,9 +726,20 @@ export default function IeltsCenterPage() {
                       <Volume2 className="h-3 w-3" /> 英音朗读
                     </button>
                   </div>
-                  <p className="mt-2 font-en-display text-sm font-medium leading-relaxed text-[#101113]">
-                    {item.example}
-                  </p>
+                  {showIeltsConnectedSpeech ? (
+                    <div className="mt-2">
+                      <ConnectedSpeechText
+                        sentence={item.example}
+                        accent="en-GB"
+                        rate={0.92}
+                        showLegend={false}
+                      />
+                    </div>
+                  ) : (
+                    <p className="mt-2 font-en-display text-sm font-medium leading-relaxed text-[#101113]">
+                      {item.example}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-[#696a6d]">{item.example_cn}</p>
                 </div>
               ))}

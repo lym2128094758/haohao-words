@@ -33,6 +33,7 @@ import {
 } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
 import { DailyGoalRingCard } from "@/components/DailyGoalRingCard";
+import { ExamCountdownCard } from "@/components/ExamCountdownCard";
 
 export default function HomePage() {
   const router = useRouter();
@@ -289,12 +290,19 @@ export default function HomePage() {
       </section>
 
       {/* Today's Daily Goal Progress Rings & Streak */}
-      <div className="mt-5">
+      <div className="mt-5 space-y-4">
         <DailyGoalRingCard
           compact
           serverTodayWords={statsOverview?.today_words_count || 0}
           serverTodaySentences={statsOverview?.today_sentences_count || 0}
           serverStreakDays={statsOverview?.streak_days || 0}
+        />
+        <ExamCountdownCard
+          books={books}
+          dueFlashcards={fsrsStats?.due_now_total || 0}
+          todayReviewedFlashcards={fsrsStats?.today_reviewed || 0}
+          serverTodayWords={statsOverview?.today_words_count || 0}
+          serverTodaySentences={statsOverview?.today_sentences_count || 0}
         />
       </div>
 
