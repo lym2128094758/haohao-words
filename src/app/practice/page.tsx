@@ -141,6 +141,13 @@ const MODE_META: { id: PracticeMode; title: string; badge: string; desc: string 
   },
 ];
 
+// 6th shortcut card in the 3x2 mode grid so the grid is completely balanced with zero empty slot!
+const IELTS_NUM_QUICK_CARD = {
+  title: "雅思数字/单位",
+  badge: "60题专项",
+  desc: "数字、序数、金额、百分比与英美拼写智能判题（21=twenty-one）",
+};
+
 function PracticeInner() {
   const searchParams = useSearchParams();
   const initialSource = (searchParams.get("source") || "public").trim();
@@ -1540,6 +1547,37 @@ function PracticeInner() {
                     <p className="mt-1.5 text-[11px] leading-relaxed text-[#696a6d]">{m.desc}</p>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("dictation");
+                    setSourceKind("ielts_num");
+                    if (!cfg.ieltsNumberMode) updateCfg({ ieltsNumberMode: true });
+                  }}
+                  className={`rounded-2xl border p-3.5 text-left transition ${
+                    mode === "dictation" && sourceKind === "ielts_num"
+                      ? "border-[#0066d6] bg-[#0066d6]/[0.07] shadow-xs"
+                      : "border-black/[0.07] bg-white/65 hover:bg-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="text-sm font-semibold text-[#101113]">
+                      {IELTS_NUM_QUICK_CARD.title}
+                    </strong>
+                    <span
+                      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        mode === "dictation" && sourceKind === "ielts_num"
+                          ? "bg-[#0066d6] text-white"
+                          : "bg-black/[0.06] text-[#52525b]"
+                      }`}
+                    >
+                      {IELTS_NUM_QUICK_CARD.badge}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#696a6d]">
+                    {IELTS_NUM_QUICK_CARD.desc}
+                  </p>
+                </button>
               </div>
             </div>
 
@@ -1647,7 +1685,7 @@ function PracticeInner() {
                           : "text-[#696a6d]"
                       }`}
                     >
-                      精选场景金句包（4 套）
+                      精选场景金句包（6 套 · 168 句）
                     </button>
                   </div>
                   {sentenceSourceTab === "books" && sentenceBookMeta && (

@@ -179,9 +179,13 @@ const s5 = gradeSentenceDictation("Hello world.", "   ");
 assertEq("blank sentence input fails cleanly", [s5.isPass, s5.accuracy], [false, 0]);
 
 assertEq(
-  "curated IELTS drill pack & 4 sentence packs loaded",
-  [IELTS_NUMBER_UNIT_DRILLS.length >= 20, CURATED_SENTENCE_PACKS.length === 4],
-  [true, true]
+  "curated IELTS drill pack & 6 sentence packs (168+ sentences) loaded",
+  [
+    IELTS_NUMBER_UNIT_DRILLS.length >= 60,
+    CURATED_SENTENCE_PACKS.length === 6,
+    CURATED_SENTENCE_PACKS.reduce((s, p) => s + p.items.length, 0) >= 160,
+  ],
+  [true, true, true]
 );
 
 // Multi-token equivalence DP & Semantic Cloze tests
