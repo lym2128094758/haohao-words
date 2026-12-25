@@ -136,8 +136,8 @@ const MODE_META: { id: PracticeMode; title: string; badge: string; desc: string 
   {
     id: "sentence",
     title: "句子听默写",
-    badge: "整句精听/默写",
-    desc: "听英文整句或看中文默写英文句子，逐词红绿 Diff 精准批改",
+    badge: "精听/挖空",
+    desc: "支持看中文默写、整句听写、4类语义挖空与标记式精听",
   },
 ];
 
@@ -2095,11 +2095,26 @@ function PracticeInner() {
                 <button
                   type="button"
                   onClick={() =>
-                    setSentenceSubMode((m) => (m === "recite" ? "listen" : "recite"))
+                    setSentenceSubMode((m) =>
+                      m === "recite"
+                        ? "listen"
+                        : m === "listen"
+                        ? "cloze"
+                        : m === "cloze"
+                        ? "label"
+                        : "recite"
+                    )
                   }
                   className="glass-pill-blue rounded-full px-2.5 py-1 font-medium text-[#1759a8]"
                 >
-                  {sentenceSubMode === "recite" ? "当前：看中文默写句" : "当前：听音写整句"}
+                  当前：
+                  {sentenceSubMode === "recite"
+                    ? "看中文默写句"
+                    : sentenceSubMode === "listen"
+                    ? "听音写整句"
+                    : sentenceSubMode === "cloze"
+                    ? "语义挖空听写"
+                    : "标记式精听"}
                 </button>
               ) : (
                 <>
