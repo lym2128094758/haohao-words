@@ -46,6 +46,21 @@ const SAMPLE_PASSAGES: { id: string; label: string; text: string }[] = [
     label: "AI 论文摘要 · 推理与幻觉",
     text: `Large language models exhibit emergent capabilities in multi-step reasoning, yet their tendency to fabricate plausible falsehoods undermines reliability in high-stakes domains. To mitigate hallucination without sacrificing fluency, we introduce a lightweight verification scaffold that decouples retrieval grounding from generative synthesis. Comprehensive evaluations confirm substantial gains in factual fidelity and calibration across diverse benchmarks.`,
   },
+  {
+    id: "ielts_marine",
+    label: "雅思阅读 · 海洋生态修复",
+    text: `Coastal seagrass meadows sequester carbon far more rapidly than terrestrial forests while shielding vulnerable shorelines from storm erosion. However, sediment runoff and unregulated coastal dredging have decimated these underwater habitats across temperate latitudes. Coordinated conservation policies that reconcile local fisheries with strict water-quality thresholds are now yielding encouraging ecological recovery.`,
+  },
+  {
+    id: "nature_neuro",
+    label: "Nature 科普 · 成人神经可塑性",
+    text: `For decades, neuroscientists assumed that cortical architecture became largely immutable after adolescence. Longitudinal neuroimaging has overturned that orthodoxy, demonstrating that deliberate acquisition of complex motor or linguistic skills continues to remodel synaptic pathways well into late adulthood. Consistent cognitive challenge therefore acts as a pragmatic buffer against age-related decline.`,
+  },
+  {
+    id: "hbr_strategy",
+    label: "商业评论 · 供应链与韧性",
+    text: `Hyper-optimized global supply chains delivered unprecedented cost savings during tranquil decades, yet single-source dependencies left entire industries exposed to abrupt geopolitical or climatic shocks. Forward-looking executives are recalibrating procurement footprints by diversifying regional suppliers, maintaining strategic inventory buffers, and embedding real-time telemetry across logistics hubs.`,
+  },
 ];
 
 const DIFFICULTY_LEVELS = [
@@ -331,7 +346,7 @@ export default function ArticleReaderPage() {
                       if (wObj) speakWord(wObj.word);
                     }}
                     title={wObj ? `${wObj.word} ${wObj.phonetic}：${wObj.meaning}` : seg.text}
-                    className={`mx-0.5 inline rounded-md px-1 py-0.5 font-semibold transition ${
+                    className={`inline rounded-md px-1 py-0.5 font-semibold transition ${
                       isActive
                         ? "bg-[#0066d6] text-white shadow-xs"
                         : "bg-[#0066d6]/12 text-[#0055b8] hover:bg-[#0066d6]/22"

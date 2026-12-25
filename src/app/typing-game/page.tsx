@@ -270,7 +270,7 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-const DEFAULT_TARGET_WORD_COUNT = 12;
+const DEFAULT_TARGET_WORD_COUNT = 15;
 
 export default function TypingGamePage() {
   const [tab, setTab] = useState<ArenaTab>("squid");

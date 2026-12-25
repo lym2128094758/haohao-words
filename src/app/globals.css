@@ -309,11 +309,15 @@ html[data-theme="dark"] {
   --background: #0b0e15;
   --foreground: #f2f4f8;
   color-scheme: dark;
+  background-color: #0b0e15;
+  min-height: 100%;
 }
 
 html[data-theme="dark"] body {
+  min-height: 100vh;
   color: #eef1f7;
   background-color: #0b0e15;
+  background-attachment: fixed;
   background-image:
     radial-gradient(at 12% 8%, rgba(56, 130, 246, 0.22) 0px, transparent 48%),
     radial-gradient(at 88% 12%, rgba(139, 92, 246, 0.18) 0px, transparent 46%),
@@ -461,6 +465,8 @@ html[data-theme="dark"] .bg-\[\#fdfdfd\] {
   background-color: rgba(255, 255, 255, 0.065) !important;
 }
 
+html[data-theme="dark"] .bg-black\/\[0\.025\],
+html[data-theme="dark"] .bg-black\/\[0\.035\],
 html[data-theme="dark"] .bg-black\/\[0\.04\],
 html[data-theme="dark"] .bg-black\/\[0\.045\],
 html[data-theme="dark"] .bg-black\/\[0\.05\],
@@ -469,6 +475,7 @@ html[data-theme="dark"] .bg-black\/\[0\.07\] {
   background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
+html[data-theme="dark"] .border-white\/75,
 html[data-theme="dark"] .border-white\/70,
 html[data-theme="dark"] .border-white\/60,
 html[data-theme="dark"] .border-black\/\[0\.06\],
@@ -476,6 +483,7 @@ html[data-theme="dark"] .border-black\/\[0\.07\],
 html[data-theme="dark"] .border-black\/\[0\.08\],
 html[data-theme="dark"] .border-black\/\[0\.1\],
 html[data-theme="dark"] .border-black\/\[0\.12\],
+html[data-theme="dark"] .border-black\/\[0\.15\],
 html[data-theme="dark"] .border-\[\#e5e5e6\],
 html[data-theme="dark"] .border-\[\#ededee\],
 html[data-theme="dark"] .border-\[\#dedee0\] {
@@ -485,6 +493,37 @@ html[data-theme="dark"] .border-\[\#dedee0\] {
 html[data-theme="dark"] .bg-\[\#1d1d1f\] {
   background-color: #f1f5f9 !important;
   color: #0b0e15 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#1d1d1f\] .text-white\/75 {
+  color: #475569 !important;
+}
+
+html[data-theme="dark"] .text-\[\#101113\]\/35,
+html[data-theme="dark"] .text-\[\#101113\]\/45 {
+  color: rgba(226, 232, 240, 0.56) !important;
+}
+
+html[data-theme="dark"] .text-rose-700 {
+  color: #fda4af !important;
+}
+
+html[data-theme="dark"] .text-violet-700 {
+  color: #c4b5fd !important;
+}
+
+html[data-theme="dark"] .text-amber-700,
+html[data-theme="dark"] .text-amber-800 {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="dark"] .text-red-600,
+html[data-theme="dark"] .text-red-800 {
+  color: #fca5a5 !important;
 }
 
 html[data-theme="dark"] .bg-amber-50\/80,

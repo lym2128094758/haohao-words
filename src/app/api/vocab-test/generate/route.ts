@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBookWords } from "@/lib/vocab-store";
+import { formatWordMeaning } from "@/lib/format";
 
 interface BandSpec {
   band: 1 | 2 | 3 | 4 | 5 | 6;
@@ -27,12 +28,21 @@ let cachedBands: Map<1 | 2 | 3 | 4 | 5 | 6, PoolWord[]> | null = null;
 let cachedTotalPool = 0;
 
 function cleanMeaning(raw: string): string {
-  const s = String(raw || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (s.length <= 42) return s;
-  const cut = s.split(/[；;]/).slice(0, 2).join("；").trim();
-  return cut.length <= 46 ? cut : cut.slice(0, 42) + "…";
+  const formatted = formatWordMeaning("", raw);
+  const parts = formatted
+    .split(/[；;]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const uniq: string[] = [];
+  for (const p of parts) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    uniq.push(p);
+    if (uniq.length >= 3) break;
+  }
+  const joined = uniq.join("；");
+  return joined.length <= 44 ? joined : joined.slice(0, 40) + "…";
 }
 
 function getTieredPools() {

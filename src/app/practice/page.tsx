@@ -1280,7 +1280,7 @@ function PracticeInner() {
               全能听写、默写与速测工作台
             </h1>
             <p className="mt-1 text-xs text-[#696a6d]">
-              五大模式（含整句听默写与逐词批改）· 章节顺序续学 · 24 条智能判题规则（含雅思数字/单位）· 错词草稿续练
+              六大模式（含整句精听/语义挖空与雅思数字专项）· 章节顺序续学 · 24 条智能判题规则 · 错词草稿续练
             </p>
           </div>
           <button
@@ -1466,7 +1466,7 @@ function PracticeInner() {
         {!user && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-[#0066d6]/25 bg-[#0066d6]/[0.07] px-4 py-2.5 text-xs text-[#0055b8]">
             <span>
-              访客体验模式：可免登录畅玩全部 24 本词库章节听写与 4 大模式；登录后自动云端保存续学进度与错词本。
+              访客体验模式：可免登录畅玩全部 24 本词库章节听写与 6 大模式；登录后自动云端保存续学进度与错词本。
             </span>
             <Link
               href="/login?next=/practice"
@@ -1517,10 +1517,10 @@ function PracticeInner() {
         {/* SETUP VIEW */}
         {!sessionId ? (
           <div className="mt-6 space-y-5">
-            {/* 5 Modes Selector */}
+            {/* 6 Modes Selector (clean 3x2 grid) */}
             <div>
-              <label className="block text-xs font-medium text-[#696a6d]">选择练习模式（5 大核心模式）</label>
-              <div className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              <label className="block text-xs font-medium text-[#696a6d]">选择练习模式（6 大核心模式）</label>
+              <div className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {MODE_META.map((m) => (
                   <button
                     key={m.id}
@@ -1822,9 +1822,13 @@ function PracticeInner() {
                     >
                       {sentenceLoading
                         ? "正在提取双语例句…"
-                        : `开始「${sentenceBookMeta?.book_name || sentenceBookId}」${
+                        : `开始「${
+                            sentenceBookMeta?.book_name ||
+                            books.find((b) => b.id === sentenceBookId)?.name ||
+                            "当前词库"
+                          }」${
                             sentenceSubMode === "recite"
-                              ? "看义默写"
+                              ? "句子默写"
                               : sentenceSubMode === "listen"
                               ? "整句精听"
                               : sentenceSubMode === "cloze"

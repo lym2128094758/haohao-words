@@ -36,6 +36,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 8, category: "数量与趋势", questionExpr: "at least / minimum", audioExpr: "no fewer than / starting from", meaning: "至少；起步价", scene: "Part 1 租金与课程门槛" },
   { id: 9, category: "数量与趋势", questionExpr: "fluctuate", audioExpr: "vary / go up and down", meaning: "波动；起伏", scene: "气候与市场价格" },
   { id: 10, category: "数量与趋势", questionExpr: "remain stable", audioExpr: "stay constant / level off", meaning: "保持平稳", scene: "Part 4 曲线描述" },
+  { id: 61, category: "数量与趋势", questionExpr: "almost / nearly", audioExpr: "approximately / roughly / close to", meaning: "大约；将近", scene: "听读估算数据表达" },
+  { id: 62, category: "数量与趋势", questionExpr: "majority", audioExpr: "most of / over half", meaning: "大多数", scene: "问卷比例与人群统计" },
 
   // 2. 原因、问题与解决
   { id: 11, category: "原因与问题", questionExpr: "cause / lead to", audioExpr: "trigger / result in", meaning: "引发；导致", scene: "因果逻辑必考" },
@@ -48,6 +50,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 18, category: "原因与问题", questionExpr: "prevent / stop", audioExpr: "halt / deter / prohibit", meaning: "阻止；禁止", scene: "规章制度与生态保护" },
   { id: 19, category: "原因与问题", questionExpr: "worsen", audioExpr: "deteriorate / exacerbate", meaning: "恶化；加剧", scene: "环境退化与健康问题" },
   { id: 20, category: "原因与问题", questionExpr: "damage / harm", audioExpr: "impair / undermine", meaning: "损害；削弱", scene: "学术阅读高频动词" },
+  { id: 63, category: "原因与问题", questionExpr: "main reason", audioExpr: "primary factor / chief cause", meaning: "主要原因", scene: "Part 4 讲座归因" },
+  { id: 64, category: "原因与问题", questionExpr: "unavoidable", audioExpr: "inevitable / cannot be avoided", meaning: "不可避免的", scene: "技术与社会变迁" },
 
   // 3. 观点、态度与对比
   { id: 21, category: "观点与态度", questionExpr: "agree with", audioExpr: "endorse / share the view", meaning: "同意；赞成", scene: "Part 3 师生共识判断" },
@@ -60,6 +64,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 28, category: "观点与态度", questionExpr: "doubtful / unsure", audioExpr: "skeptical / unconvinced", meaning: "持怀疑态度的", scene: "说话人态度选择题" },
   { id: 29, category: "观点与态度", questionExpr: "practical / useful", audioExpr: "pragmatic / feasible / viable", meaning: "务实的；可行的", scene: "可行性评估" },
   { id: 30, category: "观点与态度", questionExpr: "outdated", audioExpr: "obsolete / out of date", meaning: "过时的；淘汰的", scene: "技术迭代与文献筛选" },
+  { id: 65, category: "观点与态度", questionExpr: "unclear / vague", audioExpr: "ambiguous / equivocal", meaning: "模棱两可的；含糊的", scene: "学术论证与条款审视" },
+  { id: 66, category: "观点与态度", questionExpr: "support / back", audioExpr: "advocate / champion / favor", meaning: "支持；提倡", scene: "政策与学术立场" },
 
   // 4. 校园、旅游与生活场景
   { id: 31, category: "校园与生活", questionExpr: "free of charge", audioExpr: "complimentary / no extra fee", meaning: "免费的", scene: "Part 1/2 酒店与门票" },
@@ -72,6 +78,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 38, category: "校园与生活", questionExpr: "suitable for", audioExpr: "ideal for / tailored to", meaning: "适合于；专为…定制", scene: "路线与课程推荐" },
   { id: 39, category: "校园与生活", questionExpr: "delay / postpone", audioExpr: "put off / reschedule", meaning: "推迟；改期", scene: "日程变更干扰项" },
   { id: 40, category: "校园与生活", questionExpr: "cancel", audioExpr: "call off / no longer available", meaning: "取消；不再提供", scene: "高频转折排除项" },
+  { id: 67, category: "校园与生活", questionExpr: "place to stay", audioExpr: "accommodation / lodging", meaning: "住宿", scene: "Part 1 租房与旅游" },
+  { id: 68, category: "校园与生活", questionExpr: "on time", audioExpr: "punctual / ahead of schedule", meaning: "准时的", scene: "交通与活动安排" },
 
   // 5. 科研、环境与社会
   { id: 41, category: "学术与环境", questionExpr: "protect / save", audioExpr: "conserve / preserve / safeguard", meaning: "保护；保存", scene: "生态与文化遗产" },
@@ -84,6 +92,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 48, category: "学术与环境", questionExpr: "rely on", audioExpr: "depend on / count on", meaning: "依赖；依靠", scene: "能源与导航机制" },
   { id: 49, category: "学术与环境", questionExpr: "encourage", audioExpr: "foster / stimulate / give an incentive", meaning: "鼓励；激励", scene: "政策引导与教育" },
   { id: 50, category: "学术与环境", questionExpr: "strict rules", audioExpr: "stringent regulations / tight controls", meaning: "严格法规", scene: "环保与行业监管" },
+  { id: 69, category: "学术与环境", questionExpr: "die out", audioExpr: "become extinct / vanish", meaning: "灭绝；消失", scene: "Part 4 生物保护" },
+  { id: 70, category: "学术与环境", questionExpr: "native / local", audioExpr: "indigenous / endemic", meaning: "本土的；原生的", scene: "动植物与文化起源" },
 
   // 6. 商业、职场与抽象动词
   { id: 51, category: "职场与动作", questionExpr: "cooperate", audioExpr: "collaborate / join forces", meaning: "合作；协作", scene: "跨学科与企业合作" },
@@ -96,6 +106,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 58, category: "职场与动作", questionExpr: "combine", audioExpr: "integrate / merge / blend", meaning: "融合；合并", scene: "跨界设计与企业整合" },
   { id: 59, category: "职场与动作", questionExpr: "produce / make", audioExpr: "generate / manufacture / yield", meaning: "产生；制造；产出", scene: "发电与农业产量" },
   { id: 60, category: "职场与动作", questionExpr: "improve / boost", audioExpr: "enhance / elevate / strengthen", meaning: "提升；增强", scene: "效率与体验升级" },
+  { id: 71, category: "职场与动作", questionExpr: "simplify", audioExpr: "streamline / cut red tape", meaning: "简化；精简流程", scene: "企业管理与效率提升" },
+  { id: 72, category: "职场与动作", questionExpr: "confirm / prove", audioExpr: "corroborate / validate / verify", meaning: "证实；验证", scene: "实验与报告复核" },
 ];
 
 const CATEGORIES = ["全部", ...Array.from(new Set(SYNONYM_PAIRS.map((p) => p.category)))];

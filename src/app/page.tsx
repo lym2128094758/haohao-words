@@ -444,7 +444,7 @@ export default function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                <ArrowLeftRight className="h-3 w-3" /> 60 组同义替换
+                <ArrowLeftRight className="h-3 w-3" /> 72 组同义替换
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-amber-700" />
             </div>
@@ -495,7 +495,15 @@ export default function HomePage() {
         {loading ? (
           <p className="py-12 text-center text-sm text-[#696a6d]">正在加载词库…</p>
         ) : (
-          <div className="mt-4 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(285px,1fr))]">
+          <div
+            className={`mt-4 grid gap-4 ${
+              visibleBooks.length === 2
+                ? "sm:grid-cols-2"
+                : visibleBooks.length === 6
+                ? "sm:grid-cols-2 lg:grid-cols-3"
+                : "[grid-template-columns:repeat(auto-fill,minmax(285px,1fr))]"
+            }`}
+          >
             {visibleBooks.map((book) => (
               <article
                 key={book.id}
