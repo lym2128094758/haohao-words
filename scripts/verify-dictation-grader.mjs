@@ -390,8 +390,52 @@ assertEq(
   ["anki_tsv", "pragmatic", "/præɡˈmætɪk/", "adj. 务实的"]
 );
 
+// === Collocation Lab 210-Item Dataset Integrity Check ===
+const collocExtraMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/collocations-extra.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(collocExtraMod.exports, require, collocExtraMod);
+
+const collocMod = { exports: {} };
+const collocReq = (id) => (id === "./collocations-extra" ? collocExtraMod.exports : require(id));
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/collocations-data.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(collocMod.exports, collocReq, collocMod);
+
+const { ALL_COLLOCATIONS, COLLOCATION_TRACKS } = collocMod.exports;
+const uniqueCollocIds = new Set(ALL_COLLOCATIONS.map((c) => c.id));
+const tracksAll35 = COLLOCATION_TRACKS.every(
+  (t) => ALL_COLLOCATIONS.filter((c) => c.track === t.id).length === 35
+);
+const allValidBlanks = ALL_COLLOCATIONS.every(
+  (c) =>
+    c.promptTemplate.includes("___") &&
+    c.distractors.length === 3 &&
+    !c.distractors.includes(c.blanked) &&
+    Boolean(c.example) &&
+    Boolean(c.exampleCn) &&
+    Boolean(c.examTip)
+);
+assertEq(
+  "Collocation Lab has 210 unique items (35x6 tracks) with valid blanks & traps",
+  [ALL_COLLOCATIONS.length, uniqueCollocIds.size, tracksAll35, allValidBlanks],
+  [210, 210, true, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 54 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 55 VERIFICATION ASSERTIONS PASSED!");

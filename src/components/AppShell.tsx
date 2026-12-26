@@ -115,6 +115,7 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/vocab-compare") ||
     pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/synonym-match") ||
+    pathname.startsWith("/collocations") ||
     pathname.startsWith("/guides") ||
     pathname.startsWith("/ielts")
   ) {
@@ -335,7 +336,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/my-vocabularies", label: "我的自建词库", desc: "导入自定义词单与打印", icon: FolderHeart, match: (p: string) => p.startsWith("/my-vocabularies") },
     { href: "/statistics", label: "学习统计看板", desc: "热力图与每日趋势", icon: BarChart3, match: (p: string) => p.startsWith("/statistics") },
     { href: "/ai-memory", label: "AI 情景剧场", desc: "用短剧串联记住生词", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
-    { href: "/reader", label: "外刊文章提词", desc: "粘贴原文自动标出生词", icon: FileText, match: (p: string) => p.startsWith("/reader") },
+    { href: "/reader", label: "外刊精读解剖", desc: "18 篇外刊与 54 句长难句", icon: FileText, match: (p: string) => p.startsWith("/reader") },
+    { href: "/collocations", label: "高频搭配实战", desc: "210 组动词短语与学术搭配", icon: ArrowLeftRight, match: (p: string) => p.startsWith("/collocations") },
   ];
 
   const myMenuActive = myMenuItems.some((item) => item.match(pathname));
@@ -357,7 +359,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/vocab-compare", label: "词库对比查重", icon: GitCompareArrows, desc: "剔除熟词只背纯增量生词" },
     { href: "/answer-prediction", label: "答案词预判训练", icon: Compass, desc: "60 题 Part 1–4 预判+英音" },
     { href: "/synonym-match", label: "高频同义替换", icon: ArrowLeftRight, desc: "150 组剑桥真题同义速配" },
-    { href: "/reader", label: "外刊文章提词", icon: FileText, desc: "粘贴真题自动标生词" },
+    { href: "/collocations", label: "高频搭配实战", icon: BookOpen, desc: "210 组动词短语与学术搭配" },
+    { href: "/reader", label: "外刊精读解剖", icon: FileText, desc: "18 篇外刊 + 54 句长难句" },
     { href: "/flashcards", label: "FSRS 智能闪卡", icon: Layers, desc: "间隔记忆复习" },
     { href: "/ai-memory", label: "AI 情景剧场", icon: Sparkles, desc: "7 大题材微短剧" },
     { href: "/study-tools/wrong-words", label: "错词本与草稿", icon: Wrench, desc: "筛选与选词再练" },
@@ -374,6 +377,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/vocab-compare") ||
     pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/synonym-match") ||
+    pathname.startsWith("/collocations") ||
     pathname.startsWith("/flashcards") ||
     pathname.startsWith("/ai-memory") ||
     pathname.startsWith("/study-tools") ||

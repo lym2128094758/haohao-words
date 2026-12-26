@@ -52,6 +52,7 @@ async function main() {
     "/vocab-test",
     "/vocab-compare",
     "/synonym-match",
+    "/collocations",
     "/answer-prediction",
     "/flashcards",
     "/statistics",
