@@ -228,6 +228,31 @@ export const vocabApi = {
       method: "POST",
       body: JSON.stringify({ group_id: groupId }),
     }),
+  compareVocabularies: (params: {
+    bases: string[];
+    target: string;
+    includeMastered?: boolean;
+    filter?: "delta" | "overlap" | "all";
+    sort?: "coca" | "default" | "az";
+    q?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    sp.set("bases", params.bases.join(","));
+    sp.set("target", params.target);
+    if (typeof params.includeMastered === "boolean") {
+      sp.set("include_mastered", params.includeMastered ? "1" : "0");
+    }
+    if (params.filter) sp.set("filter", params.filter);
+    if (params.sort) sp.set("sort", params.sort);
+    if (params.q) sp.set("q", params.q);
+    if (params.page) sp.set("page", String(params.page));
+    if (params.limit) sp.set("limit", String(params.limit));
+    return apiRequest<{ success: boolean; data: any }>(`/vocabularies/compare?${sp.toString()}`, {
+      cache: "no-store",
+    });
+  },
   getWords: (
     vocabId: string,
     params: {

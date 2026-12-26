@@ -50,6 +50,7 @@ async function main() {
     "/search",
     "/typing-game",
     "/vocab-test",
+    "/vocab-compare",
     "/synonym-match",
     "/answer-prediction",
     "/flashcards",
@@ -166,6 +167,27 @@ async function main() {
     if (items.length !== 24) throw new Error(`expected 24 items, got ${items.length}`);
     if (pool < 15000) throw new Error(`pool too small: ${pool}`);
     return `24 items from ${pool} unique pool`;
+  });
+
+  // 7b. Vocabulary Compare & Incremental Delta Engine
+  await check("GET /api/vocabularies/compare computes exact overlap + pure delta", async () => {
+    const res = await fetchStatus(
+      "/api/vocabularies/compare?bases=cet4-core,cet6-core&target=ielts-high&filter=delta&limit=20"
+    );
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const m = json?.data?.metrics;
+    const words = json?.data?.words || [];
+    if (!m || m.overlap_count + m.delta_count !== m.target_total) {
+      throw new Error(`metrics invariant failed: ${JSON.stringify(m)}`);
+    }
+    if (m.overlap_count < 1000 || m.delta_count < 1000) {
+      throw new Error(`unexpected overlap/delta counts: ${m.overlap_count}/${m.delta_count}`);
+    }
+    if (!words.length || words.some((w) => w.in_base !== false)) {
+      throw new Error("delta filter returned non-delta words");
+    }
+    return `overlap=${m.overlap_count} (${m.overlap_pct}%), delta=${m.delta_count} (${m.delta_pct}%), saves ${m.days_saved}d`;
   });
 
   // 8. Neural TTS Synthesis + Disk Cache HIT Verification

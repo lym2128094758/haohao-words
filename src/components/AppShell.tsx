@@ -17,6 +17,7 @@ import {
   Flame,
   FolderHeart,
   Gauge,
+  GitCompareArrows,
   GraduationCap,
   Grid2x2,
   Keyboard,
@@ -110,6 +111,7 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/reader") ||
     pathname.startsWith("/typing-game") ||
     pathname.startsWith("/vocab-test") ||
+    pathname.startsWith("/vocab-compare") ||
     pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/synonym-match") ||
     pathname.startsWith("/guides") ||
@@ -351,6 +353,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/practice?mode=sentence", label: "句子精听/挖空", icon: PenTool, desc: "多词等价批改+标记精听" },
     { href: "/typing-game", label: "123木头人打字", icon: Flame, desc: "反应闯关 + 机考 WPM" },
     { href: "/vocab-test", label: "双轨词汇量快测", icon: Gauge, desc: "阅读/听力测算+备考方案" },
+    { href: "/vocab-compare", label: "词库对比查重", icon: GitCompareArrows, desc: "剔除熟词只背纯增量生词" },
     { href: "/answer-prediction", label: "答案词预判训练", icon: Compass, desc: "雅思听力考前词性预判" },
     { href: "/synonym-match", label: "高频同义替换", icon: ArrowLeftRight, desc: "72 组真题同义替换速配" },
     { href: "/reader", label: "外刊文章提词", icon: FileText, desc: "粘贴真题自动标生词" },
@@ -367,6 +370,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/reader") ||
     pathname.startsWith("/typing-game") ||
     pathname.startsWith("/vocab-test") ||
+    pathname.startsWith("/vocab-compare") ||
     pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/synonym-match") ||
     pathname.startsWith("/flashcards") ||

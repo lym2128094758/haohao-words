@@ -13,6 +13,7 @@ import {
   FileText,
   Flame,
   Gauge,
+  GitCompareArrows,
   GraduationCap,
   Headphones,
   Layers,
@@ -310,9 +311,15 @@ export default function HomePage() {
       {/* Vocabulary Books — Elevated Directly Below Hero + Daily Dashboard */}
       <section className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-lg font-semibold tracking-tight text-[#101113]">全部词库</h2>
             <span className="text-xs text-[#8e8e93]">{visibleBooks.length} 本</span>
+            <Link
+              href="/vocab-compare"
+              className="glass-pill-blue inline-flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[#1759a8]"
+            >
+              <GitCompareArrows className="h-3 w-3" /> 词库对比 / 提取纯增量词
+            </Link>
           </div>
           <div className="flex flex-wrap gap-1.5">
             <button

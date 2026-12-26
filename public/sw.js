@@ -22,6 +22,7 @@ const PUBLIC_CACHEABLE_PAGE_PREFIXES = [
   "/reader",
   "/typing-game",
   "/vocab-test",
+  "/vocab-compare",
   "/synonym-match",
   "/answer-prediction",
   "/vocabulary/",
