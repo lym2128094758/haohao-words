@@ -276,7 +276,7 @@ async function main() {
     const res = await fetchStatus("/api/app-build");
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    const st = json?.storage;
+    const st = json?.data?.storage;
     if (!st || st.engine !== "sqlite-wal" || st.walMode !== true) {
       throw new Error(`expected sqlite-wal active, got ${JSON.stringify(st)}`);
     }
@@ -298,15 +298,15 @@ async function main() {
     const fRes = await fetchStatus("/api/etymology/root-family?part=spect");
     if (fRes.status !== 200) throw new Error(`part=spect HTTP ${fRes.status}`);
     const fJson = await fRes.json();
-    const members = fJson?.data?.members || [];
-    if (members.length < 8) {
-      throw new Error(`expected >=8 spect family words, got ${members.length}`);
+    const words = fJson?.data?.words || [];
+    if (words.length < 8) {
+      throw new Error(`expected >=8 spect family words, got ${words.length}`);
     }
-    const sample = members[0];
+    const sample = words[0];
     if (!sample?.morpheme_formula || !sample?.branch_color) {
       throw new Error(`missing enriched graph fields: ${JSON.stringify(sample)}`);
     }
-    return `${featured.length} featured roots, spect=${members.length} words (e.g. ${sample.word}: ${sample.morpheme_formula})`;
+    return `${featured.length} featured roots, spect=${words.length} words (e.g. ${sample.word}: ${sample.morpheme_formula})`;
   });
 
   console.log(`\n=== SUMMARY: ${passed} PASSED, ${failed} FAILED ===`);
