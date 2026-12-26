@@ -19,6 +19,10 @@ import {
   Volume2,
 } from "lucide-react";
 import { etymologyApi } from "@/lib/api-client";
+import {
+  downloadStudyNotebookMarkdown,
+  saveCachedEtymologyNote,
+} from "@/lib/markdown-notebook";
 import { speakWord } from "@/lib/speech";
 import { useApp } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
@@ -149,6 +153,17 @@ function EtymologyMuseumInner() {
         const res = await etymologyApi.lookup({ word: clean, force_refresh: forceRefresh });
         const d = res.data;
         setActiveEntry(d.entry);
+        if (d.entry?.word) {
+          saveCachedEtymologyNote({
+            word: d.entry.word,
+            phonetic: d.entry.phonetic,
+            meaning: d.entry.meaning,
+            hook: d.entry.hook,
+            narrative: d.entry.narrative,
+            morphemes: d.entry.morphemes,
+            bookmarked: Boolean(d.in_bookmarks),
+          });
+        }
         setActiveMeta({
           in_bookmarks: Boolean(d.in_bookmarks),
           word_id: d.word_id ?? null,
@@ -758,6 +773,23 @@ function EtymologyMuseumInner() {
       ) : (
         /* Personal Etymology Bookmarks ("记忆本") — Book-Excerpt Style */
         <div className="space-y-3">
+          {bookmarks.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-black/[0.03] px-4 py-2.5 text-xs">
+              <span className="text-[#52525b]">
+                共收藏 <strong>{bookmarks.length}</strong> 条词源典故 · 支持导入 Obsidian / Notion / Typora
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const res = downloadStudyNotebookMarkdown({ etymologyBookmarks: bookmarks });
+                  toast.success(`已导出 Markdown 笔记（含 ${res.sectionCounts.etymology} 条词源）：${res.filename}`);
+                }}
+                className="glass-pill-blue inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[#1759a8]"
+              >
+                导出 Markdown 笔记 (.md)
+              </button>
+            </div>
+          )}
           {bookmarks.length === 0 ? (
             <div className="glass-panel rounded-[26px] p-10 text-center">
               <Bookmark className="mx-auto h-8 w-8 text-[#8e8e93]" />

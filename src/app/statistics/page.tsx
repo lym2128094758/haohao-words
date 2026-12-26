@@ -9,6 +9,7 @@ import {
   Brain,
   Calendar,
   Clock,
+  Download,
   Flame,
   GraduationCap,
   Headphones,
@@ -18,7 +19,8 @@ import {
   Trophy,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { flashcardsApi, statisticsApi, studyToolsApi } from "@/lib/api-client";
+import { etymologyApi, flashcardsApi, statisticsApi, studyToolsApi } from "@/lib/api-client";
+import { downloadStudyNotebookMarkdown } from "@/lib/markdown-notebook";
 import { DailyGoalRingCard } from "@/components/DailyGoalRingCard";
 import { StubbornWordsDiagnosisCard } from "@/components/StubbornWordsDiagnosisCard";
 import { useToast } from "@/components/ToastProvider";
@@ -41,6 +43,30 @@ export default function StatisticsPage() {
   const [loading, setLoading] = useState(true);
   const [rangeLoading, setRangeLoading] = useState(false);
   const [launchingWeekly, setLaunchingWeekly] = useState(false);
+  const [exportingMd, setExportingMd] = useState(false);
+
+  const handleExportMarkdownNotebook = async () => {
+    setExportingMd(true);
+    try {
+      const [etymRes, wsRes] = await Promise.all([
+        etymologyApi.getBookmarks().catch(() => ({ data: [] })),
+        studyToolsApi.getWrongSentences().catch(() => ({ data: [] })),
+      ]);
+      const res = downloadStudyNotebookMarkdown({
+        overview,
+        stubbornDiagnosis,
+        etymologyBookmarks: etymRes.data || [],
+        wrongSentences: wsRes.data || [],
+      });
+      toast.success(
+        `已导出复习笔记本（${res.sectionCounts.stubborn} 顽固词 · ${res.sectionCounts.etymology} 词源 · ${res.sectionCounts.sentences} 错句 · ${res.sectionCounts.ieltsReports} 雅思精批）`
+      );
+    } catch {
+      toast.error("导出 Markdown 笔记失败");
+    } finally {
+      setExportingMd(false);
+    }
+  };
 
   const launchWeeklyWeakReview = async () => {
     setLaunchingWeekly(true);
@@ -148,13 +174,24 @@ export default function StatisticsPage() {
 
   return (
     <main className="mx-auto w-full space-y-6 px-4 pb-20 pt-6 sm:px-6 lg:px-8 2xl:px-10">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#101113]">
-          <BarChart3 className="h-5 w-5" /> 学习统计与打卡看板
-        </h1>
-        <p className="mt-1 text-xs text-[#696a6d]">
-          自动汇总有效学习专注时长、自定义日期区间趋势、FSRS 复习预测与全部 24 本词库掌握进度。
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#101113]">
+            <BarChart3 className="h-5 w-5" /> 学习统计与打卡看板
+          </h1>
+          <p className="mt-1 text-xs text-[#696a6d]">
+            自动汇总有效学习专注时长、自定义日期区间趋势、FSRS 复习预测与全部 24 本词库掌握进度。
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={exportingMd}
+          onClick={handleExportMarkdownNotebook}
+          className="glass-pill-blue inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[#1759a8] disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5" />
+          {exportingMd ? "正在汇总导出…" : "导出 Markdown 复习笔记本"}
+        </button>
       </div>
 
       {/* Daily Goal Progress Ring & Streak */}

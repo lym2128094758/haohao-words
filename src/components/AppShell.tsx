@@ -38,7 +38,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { authApi, authStorage, statisticsApi, vocabApi } from "@/lib/api-client";
+import { authApi, authStorage, etymologyApi, statisticsApi, studyToolsApi, vocabApi } from "@/lib/api-client";
 import { getSpeechPrefs, setSpeechPrefsLocal, speakWord, SpeechPrefs } from "@/lib/speech";
 import {
   applyTypographyToDocument,
@@ -61,6 +61,7 @@ import { FocusPomodoroPopover } from "./FocusPomodoroPopover";
 import { ShortcutCheatsheetModal } from "./ShortcutCheatsheetModal";
 import { OfflineStatusPill, PwaInstallBannerButton, usePwaStatus } from "./PwaStatusBar";
 import { downloadLocalBackupJson, restoreLocalBackupJson } from "@/lib/local-backup";
+import { downloadStudyNotebookMarkdown } from "@/lib/markdown-notebook";
 
 interface AppUser {
   id: number;
@@ -1056,6 +1057,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="glass-pill inline-flex h-9 items-center justify-center gap-1.5 rounded-xl font-medium text-[#1d1d1f]"
                   >
                     <Upload className="h-3.5 w-3.5 text-emerald-600" /> 导入 JSON 恢复
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const [etymRes, wsRes, stubRes, ovRes] = user
+                        ? await Promise.all([
+                            etymologyApi.getBookmarks().catch(() => ({ data: [] })),
+                            studyToolsApi.getWrongSentences().catch(() => ({ data: [] })),
+                            statisticsApi.getStubbornWords().catch(() => ({ data: null })),
+                            statisticsApi.getOverview().catch(() => ({ data: null })),
+                          ])
+                        : [{ data: [] }, { data: [] }, { data: null }, { data: null }];
+                      const res = downloadStudyNotebookMarkdown({
+                        overview: ovRes.data,
+                        stubbornDiagnosis: stubRes.data,
+                        etymologyBookmarks: etymRes.data || [],
+                        wrongSentences: wsRes.data || [],
+                      });
+                      toast.success(`已导出 Obsidian / Notion 复习笔记本 (${res.totalItems} 条归档)`);
+                    }}
+                    className="glass-pill col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl font-medium text-[#1d1d1f]"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-violet-600" /> 导出 Markdown 复习笔记本 (.md)
                   </button>
                   <input
                     ref={backupInputRef}

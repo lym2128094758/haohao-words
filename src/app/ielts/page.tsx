@@ -37,6 +37,11 @@ import {
 } from "@/lib/ielts-hub-data";
 import { speakWord } from "@/lib/speech";
 import { ieltsAiApi, practiceApi } from "@/lib/api-client";
+import {
+  exportSingleIeltsReportMarkdown,
+  findCachedIeltsReportByPrompt,
+  saveCachedIeltsReport,
+} from "@/lib/markdown-notebook";
 import { useApp } from "@/components/AppShell";
 import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
 
@@ -162,7 +167,20 @@ export default function IeltsCenterPage() {
     setWriteTimerRunning(false);
     setCheckedDiag(false);
     setSelectedTags([]);
-    setAiReview(null);
+    const cachedReport = findCachedIeltsReportByPrompt(promptId);
+    setAiReview(
+      cachedReport
+        ? {
+            overall_band: cachedReport.overall_band,
+            criteria: cachedReport.criteria,
+            strengths: cachedReport.strengths,
+            corrections: cachedReport.corrections,
+            upgraded_paragraph: cachedReport.upgraded_paragraph,
+            action_plan: cachedReport.action_plan,
+            model: cachedReport.model,
+          }
+        : null
+    );
     setAiError("");
   }, [promptId, draftNamespace, activePrompt.recommendedMinutes]);
 
@@ -186,6 +204,20 @@ export default function IeltsCenterPage() {
         tags: selectedTags,
       });
       setAiReview(res.data);
+      saveCachedIeltsReport({
+        promptId,
+        task: activePrompt.task,
+        promptTitle: activePrompt.title,
+        prompt: activePrompt.prompt,
+        essay: essay.trim(),
+        overall_band: res.data.overall_band,
+        criteria: res.data.criteria,
+        strengths: res.data.strengths,
+        corrections: res.data.corrections,
+        upgraded_paragraph: res.data.upgraded_paragraph,
+        action_plan: res.data.action_plan,
+        model: res.data.model,
+      });
       if (typeof res.meta?.remaining_quota === "number") {
         setAiRemainingQuota(res.meta.remaining_quota);
       }
@@ -975,11 +1007,38 @@ export default function IeltsCenterPage() {
                       {aiRemainingQuota !== null ? ` · 今日剩余 AI 次数 ${aiRemainingQuota}` : ""}
                     </p>
                   </div>
-                  <div className="rounded-2xl bg-[#0066d6]/12 px-4 py-2 text-center">
-                    <span className="block text-[10px] font-medium text-[#0055b8]">预估总分</span>
-                    <strong className="font-mono text-2xl font-bold text-[#0055b8]">
-                      Band {aiReview.overall_band.toFixed(1)}
-                    </strong>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const saved =
+                          findCachedIeltsReportByPrompt(promptId) ||
+                          saveCachedIeltsReport({
+                            promptId,
+                            task: activePrompt.task,
+                            promptTitle: activePrompt.title,
+                            prompt: activePrompt.prompt,
+                            essay: essay.trim(),
+                            overall_band: aiReview.overall_band,
+                            criteria: aiReview.criteria,
+                            strengths: aiReview.strengths,
+                            corrections: aiReview.corrections,
+                            upgraded_paragraph: aiReview.upgraded_paragraph,
+                            action_plan: aiReview.action_plan,
+                            model: aiReview.model,
+                          });
+                        exportSingleIeltsReportMarkdown(saved);
+                      }}
+                      className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium text-[#101113]"
+                    >
+                      导出 .md 笔记
+                    </button>
+                    <div className="rounded-2xl bg-[#0066d6]/12 px-4 py-2 text-center">
+                      <span className="block text-[10px] font-medium text-[#0055b8]">预估总分</span>
+                      <strong className="font-mono text-2xl font-bold text-[#0055b8]">
+                        Band {aiReview.overall_band.toFixed(1)}
+                      </strong>
+                    </div>
                   </div>
                 </div>
 
