@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -9,6 +10,7 @@ import {
   Compass,
   Layers,
   Loader2,
+  Network,
   RefreshCw,
   ScrollText,
   Search,
@@ -27,6 +29,15 @@ import { speakWord } from "@/lib/speech";
 import { useApp } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import { EtymologyCardData, EtymologyCardView } from "@/components/EtymologyCardView";
+
+const RootGraphExplorer = dynamic(() => import("@/components/RootGraphExplorer"), {
+  ssr: false,
+  loading: () => (
+    <div className="glass-panel rounded-[26px] py-16 text-center text-xs text-[#696a6d]">
+      正在加载交互式词根辐射图谱…
+    </div>
+  ),
+});
 
 const THEME_STORAGE_KEY = "haohao_etymology_theme_v1";
 
@@ -82,8 +93,10 @@ function EtymologyMuseumInner() {
   const initialWordParam = (searchParams.get("word") || "").trim();
   const initialTabParam = searchParams.get("tab");
 
-  const [activeTab, setActiveTab] = useState<"explore" | "lineages" | "vocab" | "bookmarks">(
-    initialTabParam === "lineages"
+  const [activeTab, setActiveTab] = useState<"explore" | "graph" | "lineages" | "vocab" | "bookmarks">(
+    initialTabParam === "graph"
+      ? "graph"
+      : initialTabParam === "lineages"
       ? "lineages"
       : initialTabParam === "vocab"
       ? "vocab"
@@ -376,6 +389,7 @@ function EtymologyMuseumInner() {
           <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-black/[0.045] p-1">
             {[
               { id: "explore" as const, label: "今日一词 · 词源卡", icon: ScrollText },
+              { id: "graph" as const, label: "词根图谱 (36 家族)", icon: Network },
               {
                 id: "lineages" as const,
                 label: `文明一脉 (${curatedCount} 词)`,
@@ -770,6 +784,8 @@ function EtymologyMuseumInner() {
             )}
           </section>
         </div>
+      ) : activeTab === "graph" ? (
+        <RootGraphExplorer dark={dark} onInspectWord={(word) => lookupWord(word, false)} />
       ) : (
         /* Personal Etymology Bookmarks ("记忆本") — Book-Excerpt Style */
         <div className="space-y-3">

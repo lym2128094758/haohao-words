@@ -506,8 +506,15 @@ declare global {
   var __haohaoDbCache: { data: DbSchema; mtimeMs: number } | undefined;
   // eslint-disable-next-line no-var
   var __haohaoLastBackupDay: string | undefined;
+  // eslint-disable-next-line no-var
+  var __haohaoSqliteHandle: any | undefined;
+  // eslint-disable-next-line no-var
+  var __haohaoSqliteKeyMap: Map<string, string> | undefined;
+  // eslint-disable-next-line no-var
+  var __haohaoStorageEngine: "sqlite-wal" | "json-file" | undefined;
 }
 
+const SQLITE_PATH = path.join(DATA_DIR, "haohao.sqlite");
 const BACKUP_DIR = path.join(DATA_DIR, "backups");
 const MAX_DAILY_BACKUPS = 7;
 
@@ -539,10 +546,135 @@ function maybeCreateDailySnapshot(serialized: string): void {
   } catch {}
 }
 
+function getSqliteDb(): any | null {
+  if (globalThis.__haohaoSqliteHandle) return globalThis.__haohaoSqliteHandle;
+  try {
+    const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => any })
+      .getBuiltinModule;
+    const sqliteMod = getBuiltin ? getBuiltin("node:sqlite") : null;
+    if (!sqliteMod?.DatabaseSync) return null;
+
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const conn = new sqliteMod.DatabaseSync(SQLITE_PATH);
+    conn.exec("PRAGMA journal_mode = WAL;");
+    conn.exec("PRAGMA synchronous = NORMAL;");
+    conn.exec("PRAGMA busy_timeout = 5000;");
+    conn.exec(
+      "CREATE TABLE IF NOT EXISTS kv_collections (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);"
+    );
+    globalThis.__haohaoSqliteHandle = conn;
+    globalThis.__haohaoStorageEngine = "sqlite-wal";
+    return conn;
+  } catch (err) {
+    console.warn("SQLite WAL init unavailable, falling back to atomic JSON:", err);
+    globalThis.__haohaoStorageEngine = "json-file";
+    return null;
+  }
+}
+
+function persistAllCollectionsToSqlite(conn: any, dbObj: DbSchema): Map<string, string> {
+  const now = new Date().toISOString();
+  const keyMap = new Map<string, string>();
+  const upsert = conn.prepare(
+    "INSERT OR REPLACE INTO kv_collections (key, value, updated_at) VALUES (?, ?, ?)"
+  );
+  conn.exec("BEGIN IMMEDIATE;");
+  try {
+    for (const [k, v] of Object.entries(dbObj)) {
+      if (v === undefined) continue;
+      const serializedVal = JSON.stringify(v);
+      upsert.run(k, serializedVal, now);
+      keyMap.set(k, serializedVal);
+    }
+    conn.exec("COMMIT;");
+  } catch (err) {
+    try {
+      conn.exec("ROLLBACK;");
+    } catch {}
+    throw err;
+  }
+  return keyMap;
+}
+
+export function getStorageEngineStatus(): {
+  engine: "sqlite-wal" | "json-file";
+  walMode: boolean;
+  collectionCount: number;
+} {
+  const conn = getSqliteDb();
+  if (conn) {
+    try {
+      const row = conn.prepare("SELECT COUNT(*) AS cnt FROM kv_collections").get() as {
+        cnt?: number;
+      };
+      const jm = conn.prepare("PRAGMA journal_mode").get() as { journal_mode?: string };
+      return {
+        engine: "sqlite-wal",
+        walMode: String(jm?.journal_mode || "").toLowerCase() === "wal",
+        collectionCount: Number(row?.cnt || 0),
+      };
+    } catch {}
+  }
+  return {
+    engine: "json-file",
+    walMode: false,
+    collectionCount: 0,
+  };
+}
+
 export function readDb(): DbSchema {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+
+  // Primary Engine: SQLite WAL (concurrent-safe ACID + dirty-key incremental writes)
+  const conn = getSqliteDb();
+  if (conn) {
+    if (globalThis.__haohaoDbCache?.data) {
+      return globalThis.__haohaoDbCache.data;
+    }
+    try {
+      const rows = conn.prepare("SELECT key, value FROM kv_collections").all() as {
+        key: string;
+        value: string;
+      }[];
+
+      if (rows.length > 0) {
+        const reconstructed: Record<string, unknown> = {};
+        const keyMap = new Map<string, string>();
+        for (const r of rows) {
+          reconstructed[r.key] = JSON.parse(r.value);
+          keyMap.set(r.key, r.value);
+        }
+        const merged = { ...createInitialDb(), ...reconstructed } as DbSchema;
+        globalThis.__haohaoSqliteKeyMap = keyMap;
+        globalThis.__haohaoDbCache = { data: merged, mtimeMs: Date.now() };
+        return merged;
+      }
+
+      // First-time lossless migration from existing data/db.json -> data/haohao.sqlite
+      let seedObj: DbSchema;
+      if (fs.existsSync(DB_PATH)) {
+        try {
+          seedObj = JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as DbSchema;
+        } catch {
+          seedObj = createInitialDb();
+        }
+      } else {
+        seedObj = createInitialDb();
+      }
+      globalThis.__haohaoSqliteKeyMap = persistAllCollectionsToSqlite(conn, seedObj);
+      globalThis.__haohaoDbCache = { data: seedObj, mtimeMs: Date.now() };
+      return seedObj;
+    } catch (err) {
+      console.error("SQLite read error, falling back to JSON:", err);
+    }
+  }
+
+  // Fallback Engine: Atomic JSON file with mtime cache
+  globalThis.__haohaoStorageEngine = "json-file";
   if (!fs.existsSync(DB_PATH)) {
     const initial = createInitialDb();
     const serialized = JSON.stringify(initial, null, 2);
@@ -573,6 +705,53 @@ export function writeDb(db: DbSchema): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+
+  // Primary Engine: SQLite WAL dirty-key incremental ACID transaction
+  const conn = getSqliteDb();
+  if (conn) {
+    try {
+      const prevMap = globalThis.__haohaoSqliteKeyMap || new Map<string, string>();
+      const dirtyEntries: [string, string][] = [];
+      for (const [k, v] of Object.entries(db)) {
+        if (v === undefined) continue;
+        const nextStr = JSON.stringify(v);
+        if (prevMap.get(k) !== nextStr) {
+          dirtyEntries.push([k, nextStr]);
+        }
+      }
+
+      if (dirtyEntries.length > 0) {
+        const now = new Date().toISOString();
+        const upsert = conn.prepare(
+          "INSERT OR REPLACE INTO kv_collections (key, value, updated_at) VALUES (?, ?, ?)"
+        );
+        conn.exec("BEGIN IMMEDIATE;");
+        try {
+          for (const [k, valStr] of dirtyEntries) {
+            upsert.run(k, valStr, now);
+            prevMap.set(k, valStr);
+          }
+          conn.exec("COMMIT;");
+        } catch (err) {
+          try {
+            conn.exec("ROLLBACK;");
+          } catch {}
+          throw err;
+        }
+      }
+
+      globalThis.__haohaoSqliteKeyMap = prevMap;
+      globalThis.__haohaoDbCache = { data: db, mtimeMs: Date.now() };
+      // Daily JSON snapshot runs at most once per calendar day
+      if (globalThis.__haohaoLastBackupDay !== new Date().toISOString().slice(0, 10)) {
+        maybeCreateDailySnapshot(JSON.stringify(db, null, 2));
+      }
+      return;
+    } catch (err) {
+      console.error("SQLite write error, falling back to atomic JSON:", err);
+    }
+  }
+
   const serialized = JSON.stringify(db, null, 2);
   const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString("hex")}.tmp`;
   try {

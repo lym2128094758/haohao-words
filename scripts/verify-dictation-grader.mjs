@@ -60,14 +60,32 @@ const {
   prepareChapterResumeOrder,
 } = mod.exports;
 
+const curatedDataTsPath = path.resolve(process.cwd(), "src/lib/sentence-curated-data.ts");
+const curatedDataSrc = fs.readFileSync(curatedDataTsPath, "utf8");
+const curatedDataTranspiled = ts.transpileModule(curatedDataSrc, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2020,
+  },
+}).outputText;
+const curatedDataMod = { exports: {} };
+new Function("exports", "require", "module", curatedDataTranspiled)(
+  curatedDataMod.exports,
+  require,
+  curatedDataMod
+);
+
 const {
   assembleClozeSentence,
   buildSentenceCloze,
-  CURATED_SENTENCE_PACKS,
   foldDiacritics,
   gradeSentenceDictation,
-  IELTS_NUMBER_UNIT_DRILLS,
 } = sentenceMod.exports;
+
+const {
+  CURATED_SENTENCE_PACKS,
+  IELTS_NUMBER_UNIT_DRILLS,
+} = curatedDataMod.exports;
 
 const cases = [
   ["cat", "   ", false, {}],

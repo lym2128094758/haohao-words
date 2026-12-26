@@ -48,23 +48,20 @@ import {
   buildSentenceCloze,
   CLOZE_CATEGORY_META,
   ClozeCategory,
-  CURATED_SENTENCE_PACKS,
   FAILURE_ATTRIBUTION_META,
   FailureAttribution,
   gradeSentenceDictation,
-  IELTS_NUMBER_UNIT_DRILLS,
   LABEL_MASTERY_META,
   LabelMastery,
   SentenceGradeResult,
   tokenizeSentenceWords,
 } from "@/lib/sentence-dictation";
+import type { SentencePack } from "@/lib/sentence-curated-data";
 import { useToast } from "@/components/ToastProvider";
 import { useApp } from "@/components/AppShell";
 import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
-import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
-import { PracticeRhythmPopover } from "@/components/PracticeRhythmPopover";
-import { StubbornWordsDiagnosisCard } from "@/components/StubbornWordsDiagnosisCard";
+import type { PanelTab, QuickCardWord } from "@/components/WordAiMemoryPanel";
 import { recordLocalSpellingMistake } from "@/lib/spelling-pathology";
 import type { WrongSentenceItem } from "@/components/PracticeWrongSentencesPanel";
 import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
@@ -102,6 +99,28 @@ const ShadowingTrainer = dynamic(() => import("@/components/ShadowingTrainer"), 
   ssr: false,
   loading: () => <p className="py-10 text-center text-xs text-[#696a6d]">正在准备影子跟读节奏引擎…</p>,
 });
+
+const WordAiMemoryPanel = dynamic(
+  () => import("@/components/WordAiMemoryPanel").then((m) => m.WordAiMemoryPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="glass-card rounded-2xl p-6 text-center text-xs text-[#696a6d]">
+        正在展开 AI 记忆与词源百科卡片…
+      </div>
+    ),
+  }
+);
+
+const PracticeRhythmPopover = dynamic(
+  () => import("@/components/PracticeRhythmPopover").then((m) => m.PracticeRhythmPopover),
+  { ssr: false }
+);
+
+const StubbornWordsDiagnosisCard = dynamic(
+  () => import("@/components/StubbornWordsDiagnosisCard").then((m) => m.StubbornWordsDiagnosisCard),
+  { ssr: false }
+);
 
 const GUEST_WRONG_SENTENCES_KEY = "haohao_guest_wrong_sentences_v1";
 
@@ -267,9 +286,9 @@ function PracticeInner() {
     book_name: string;
   } | null>(null);
   const [sentenceLoading, setSentenceLoading] = useState<boolean>(false);
-  const [selectedSentencePackId, setSelectedSentencePackId] = useState<string>(
-    CURATED_SENTENCE_PACKS[0].id
-  );
+  const [curatedPacks, setCuratedPacks] = useState<SentencePack[]>([]);
+  const [curatedPacksLoading, setCuratedPacksLoading] = useState<boolean>(false);
+  const [selectedSentencePackId, setSelectedSentencePackId] = useState<string>("exam_writing");
   const [sentenceGrade, setSentenceGrade] = useState<SentenceGradeResult | null>(null);
   // Semantic Cloze & Label Listening states (inspired by idictation /essaylisten & /labellisten)
   const [clozeCategories, setClozeCategories] = useState<ClozeCategory[]>([
@@ -1103,10 +1122,40 @@ function PracticeInner() {
     toast,
   ]);
 
+  // Lazy-load curated sentence packs only when the user opens the Packs tab
+  useEffect(() => {
+    if (mode !== "sentence" || sentenceSourceTab !== "packs" || curatedPacks.length > 0) return;
+    let cancelled = false;
+    setCuratedPacksLoading(true);
+    import("@/lib/sentence-curated-data")
+      .then((mod) => {
+        if (cancelled) return;
+        setCuratedPacks(mod.CURATED_SENTENCE_PACKS);
+        if (mod.CURATED_SENTENCE_PACKS.length > 0) {
+          setSelectedSentencePackId((prev) =>
+            mod.CURATED_SENTENCE_PACKS.some((p) => p.id === prev)
+              ? prev
+              : mod.CURATED_SENTENCE_PACKS[0].id
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCuratedPacksLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, sentenceSourceTab, curatedPacks.length]);
+
   // Start a curated sentence dictation/recitation pack
   const startSentencePack = useCallback(
     async (packId: string) => {
-      const pack = CURATED_SENTENCE_PACKS.find((p) => p.id === packId) || CURATED_SENTENCE_PACKS[0];
+      const packs =
+        curatedPacks.length > 0
+          ? curatedPacks
+          : (await import("@/lib/sentence-curated-data")).CURATED_SENTENCE_PACKS;
+      if (curatedPacks.length === 0) setCuratedPacks(packs);
+      const pack = packs.find((p) => p.id === packId) || packs[0];
       if (pack.ieltsModeDefault && !cfg.ieltsNumberMode) {
         updateCfg({ ieltsNumberMode: true });
       }
@@ -1127,7 +1176,7 @@ function PracticeInner() {
         overrideMode: "sentence",
       });
     },
-    [cfg.ieltsNumberMode, launchSessionWithWords, sentenceSubMode, updateCfg]
+    [cfg.ieltsNumberMode, curatedPacks, launchSessionWithWords, sentenceSubMode, updateCfg]
   );
 
   // Start non-chapter session (random public, ielts_num, wrong, new, personal)
@@ -1138,6 +1187,7 @@ function PracticeInner() {
 
     if (sourceKind === "ielts_num") {
       if (!cfg.ieltsNumberMode) updateCfg({ ieltsNumberMode: true });
+      const { IELTS_NUMBER_UNIT_DRILLS } = await import("@/lib/sentence-curated-data");
       list = IELTS_NUMBER_UNIT_DRILLS.slice(0, Math.min(questionCount, IELTS_NUMBER_UNIT_DRILLS.length));
       vocabTag = "__ielts_num__";
       label = "雅思听力数字 / 单位 / 序数专项";
@@ -2706,31 +2756,42 @@ function PracticeInner() {
                   </div>
                 ) : (
                   <>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {CURATED_SENTENCE_PACKS.map((pack) => {
-                        const active = selectedSentencePackId === pack.id;
-                        return (
-                          <button
-                            key={pack.id}
-                            type="button"
-                            onClick={() => setSelectedSentencePackId(pack.id)}
-                            className={`rounded-2xl border p-4 text-left transition ${
-                              active
-                                ? "border-[#0066d6] bg-[#0066d6]/[0.07] shadow-2xs"
-                                : "border-black/[0.08] bg-white/80 hover:bg-white"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <strong className="text-xs font-semibold text-[#101113]">{pack.name}</strong>
-                              <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#52525b]">
-                                {pack.items.length} 句
-                              </span>
-                            </div>
-                            <p className="mt-1 text-[11px] text-[#696a6d]">{pack.tagline}</p>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {curatedPacksLoading || curatedPacks.length === 0 ? (
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {[0, 1, 2, 3].map((k) => (
+                          <div
+                            key={k}
+                            className="h-20 animate-pulse rounded-2xl border border-black/[0.06] bg-white/60"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {curatedPacks.map((pack) => {
+                          const active = selectedSentencePackId === pack.id;
+                          return (
+                            <button
+                              key={pack.id}
+                              type="button"
+                              onClick={() => setSelectedSentencePackId(pack.id)}
+                              className={`rounded-2xl border p-4 text-left transition ${
+                                active
+                                  ? "border-[#0066d6] bg-[#0066d6]/[0.07] shadow-2xs"
+                                  : "border-black/[0.08] bg-white/80 hover:bg-white"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-xs font-semibold text-[#101113]">{pack.name}</strong>
+                                <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#52525b]">
+                                  {pack.items.length} 句
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[11px] text-[#696a6d]">{pack.tagline}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     <button
                       type="button"

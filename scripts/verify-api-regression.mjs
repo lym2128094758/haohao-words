@@ -271,6 +271,44 @@ async function main() {
     return `${manifest.icons.length} icons, ${manifest.shortcuts.length} shortcuts, sw.js v3`;
   });
 
+  // 11. SQLite WAL Storage Engine Health & Collection Verification
+  await check("GET /api/app-build reports active sqlite-wal storage engine", async () => {
+    const res = await fetchStatus("/api/app-build");
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const st = json?.storage;
+    if (!st || st.engine !== "sqlite-wal" || st.walMode !== true) {
+      throw new Error(`expected sqlite-wal active, got ${JSON.stringify(st)}`);
+    }
+    if ((st.collectionCount || 0) < 10) {
+      throw new Error(`expected >=10 persisted collections, got ${st.collectionCount}`);
+    }
+    return `engine=${st.engine}, wal=${st.walMode}, collections=${st.collectionCount}`;
+  });
+
+  // 12. Interactive Root Family Knowledge Graph Catalog & Enriched Morpheme Branches
+  await check("GET /api/etymology/root-family?catalog=1 & ?part=spect return 36 roots + morpheme formulas", async () => {
+    const cRes = await fetchStatus("/api/etymology/root-family?catalog=1");
+    if (cRes.status !== 200) throw new Error(`catalog HTTP ${cRes.status}`);
+    const cJson = await cRes.json();
+    const featured = cJson?.data?.featured || [];
+    if (featured.length < 36) {
+      throw new Error(`expected >=36 curated roots, got ${featured.length}`);
+    }
+    const fRes = await fetchStatus("/api/etymology/root-family?part=spect");
+    if (fRes.status !== 200) throw new Error(`part=spect HTTP ${fRes.status}`);
+    const fJson = await fRes.json();
+    const members = fJson?.data?.members || [];
+    if (members.length < 8) {
+      throw new Error(`expected >=8 spect family words, got ${members.length}`);
+    }
+    const sample = members[0];
+    if (!sample?.morpheme_formula || !sample?.branch_color) {
+      throw new Error(`missing enriched graph fields: ${JSON.stringify(sample)}`);
+    }
+    return `${featured.length} featured roots, spect=${members.length} words (e.g. ${sample.word}: ${sample.morpheme_formula})`;
+  });
+
   console.log(`\n=== SUMMARY: ${passed} PASSED, ${failed} FAILED ===`);
   if (failed > 0) process.exit(1);
 }
