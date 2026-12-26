@@ -39,6 +39,7 @@ import {
   ErrorPracticeDraft,
   gradeDictationAnswer,
   playFeedbackTone,
+  playKeystrokeClick,
   prepareChapterResumeOrder,
   resolveDraftResumeIndex,
 } from "@/lib/dictation-grader";
@@ -62,6 +63,7 @@ import { useApp } from "@/components/AppShell";
 import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import { PracticeRhythmPopover } from "@/components/PracticeRhythmPopover";
 import type { WrongSentenceItem } from "@/components/PracticeWrongSentencesPanel";
 import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
 import {
@@ -119,6 +121,11 @@ interface DictationConfig {
   blindDictation: boolean;
   soundEffects: boolean;
   chapterSize: number;
+  autoNextDelayMs: 0 | 500 | 900 | 1500;
+  wrongReplayCount: 0 | 1 | 2;
+  autoSubmitDelayMs: 350 | 700 | 1000;
+  emptyEnterSkip: boolean;
+  keystrokeFeedback: boolean;
 }
 
 const DEFAULT_CONFIG: DictationConfig = {
@@ -134,6 +141,11 @@ const DEFAULT_CONFIG: DictationConfig = {
   blindDictation: false,
   soundEffects: true,
   chapterSize: 30,
+  autoNextDelayMs: 0,
+  wrongReplayCount: 1,
+  autoSubmitDelayMs: 700,
+  emptyEnterSkip: false,
+  keystrokeFeedback: false,
 };
 
 const CONFIG_STORAGE_KEY = "haohao_dictation_config_v1";
@@ -547,6 +559,21 @@ function PracticeInner() {
             typeof d.continuousMode === "boolean" ? d.continuousMode : prev.continuousMode,
           soundEffects: typeof d.soundEffects === "boolean" ? d.soundEffects : prev.soundEffects,
           chapterSize: typeof d.chapterSize === "number" ? d.chapterSize : prev.chapterSize,
+          autoNextDelayMs: [0, 500, 900, 1500].includes(d.autoNextDelayMs)
+            ? d.autoNextDelayMs
+            : prev.autoNextDelayMs,
+          wrongReplayCount: [0, 1, 2].includes(d.wrongReplayCount)
+            ? d.wrongReplayCount
+            : prev.wrongReplayCount,
+          autoSubmitDelayMs: [350, 700, 1000].includes(d.autoSubmitDelayMs)
+            ? d.autoSubmitDelayMs
+            : prev.autoSubmitDelayMs,
+          emptyEnterSkip:
+            typeof d.emptyEnterSkip === "boolean" ? d.emptyEnterSkip : prev.emptyEnterSkip,
+          keystrokeFeedback:
+            typeof d.keystrokeFeedback === "boolean"
+              ? d.keystrokeFeedback
+              : prev.keystrokeFeedback,
         }));
       })
       .catch(() => {});
@@ -574,6 +601,11 @@ function PracticeInner() {
           continuousMode: next.continuousMode,
           soundEffects: next.soundEffects,
           chapterSize: next.chapterSize,
+          autoNextDelayMs: next.autoNextDelayMs,
+          wrongReplayCount: next.wrongReplayCount,
+          autoSubmitDelayMs: next.autoSubmitDelayMs,
+          emptyEnterSkip: next.emptyEnterSkip,
+          keystrokeFeedback: next.keystrokeFeedback,
         })
         .catch(() => {});
       return next;
@@ -1263,10 +1295,40 @@ function PracticeInner() {
       } else if (!ok && current.id < 900000 && user) {
         toast.info(`已自动加入错词本：${current.word}`);
       }
+
+      // Rhythm Feature 1: Auto-advance after correct answer when configured
+      if (ok && cfg.autoNextDelayMs > 0 && !cfg.continuousMode) {
+        if (continuousNextTimerRef.current) clearTimeout(continuousNextTimerRef.current);
+        continuousNextTimerRef.current = setTimeout(() => {
+          handleNextRef.current();
+        }, cfg.autoNextDelayMs);
+      }
+
+      // Rhythm Feature 2: Auto-replay correct pronunciation 1–2 times on wrong answer
+      if (!ok && cfg.wrongReplayCount > 0) {
+        const replayToken = playTokenRef.current;
+        const targetAudio =
+          mode === "sentence" ? current.example || current.word : current.word;
+        let replaysLeft = cfg.wrongReplayCount;
+        const runWrongReplay = () => {
+          if (playTokenRef.current !== replayToken || replaysLeft <= 0) return;
+          replaysLeft -= 1;
+          speakWord(targetAudio, { accent: cfg.accent, rate: cfg.playSpeed }, () => {
+            if (playTokenRef.current !== replayToken || replaysLeft <= 0) return;
+            replayTimerRef.current = setTimeout(runWrongReplay, 550);
+          });
+        };
+        replayTimerRef.current = setTimeout(runWrongReplay, 260);
+      }
     },
     [
       activeChapterMeta,
+      cfg.accent,
+      cfg.autoNextDelayMs,
+      cfg.continuousMode,
+      cfg.playSpeed,
       cfg.soundEffects,
+      cfg.wrongReplayCount,
       correctCount,
       current,
       isErrorDraftSession,
@@ -1524,10 +1586,10 @@ function PracticeInner() {
         if (cfg.continuousMode) {
           continuousNextTimerRef.current = setTimeout(() => {
             handleNextRef.current();
-          }, 750);
+          }, Math.max(450, cfg.autoNextDelayMs || 750));
         }
       }
-    }, 700);
+    }, cfg.autoSubmitDelayMs);
 
     return () => {
       if (autoSubmitTimerRef.current) {
@@ -1537,7 +1599,9 @@ function PracticeInner() {
     };
   }, [
     cfg.acceptUkUs,
+    cfg.autoNextDelayMs,
     cfg.autoSubmit,
+    cfg.autoSubmitDelayMs,
     cfg.continuousMode,
     cfg.ieltsNumberMode,
     cfg.ignoreCase,
@@ -1568,6 +1632,10 @@ function PracticeInner() {
         sentenceSubMode === "cloze"
           ? assembleClozeSentence(clozeSegments, clozeAnswers)
           : input.trim();
+      if (!raw && sentenceSubMode !== "cloze" && !cfg.emptyEnterSkip) {
+        toast.info("请输入句子后再回车，或在「节奏微调」中开启空回车跳过");
+        return;
+      }
       const res = gradeSentenceDictation(targetSent, raw, {
         ignoreCase: cfg.ignoreCase,
         ieltsNumberMode: cfg.ieltsNumberMode,
@@ -1575,16 +1643,20 @@ function PracticeInner() {
         passThreshold: 90,
       });
       setSentenceGrade(res);
-      await submitAnswer(raw, res.isPass);
+      await submitAnswer(raw || "（跳过）", res.isPass);
       return;
     }
     const raw = input.trim();
+    if (!raw && !cfg.emptyEnterSkip) {
+      toast.info("请输入拼写后再回车，或在「节奏微调」中开启空回车跳过");
+      return;
+    }
     const graded = gradeDictationAnswer(current, raw, {
       ignoreCase: cfg.ignoreCase,
       ieltsNumberMode: cfg.ieltsNumberMode,
       acceptUkUsVariants: cfg.acceptUkUs,
     });
-    await submitAnswer(raw, graded.isCorrect, graded.matchedCandidate);
+    await submitAnswer(raw || "（跳过）", graded.isCorrect, graded.matchedCandidate);
   };
 
   const handleLabelMasteryPick = useCallback(
@@ -1615,11 +1687,44 @@ function PracticeInner() {
     setInput((prev) => (prev.trim() ? `${prev.trim()} ${nextTok} ` : `${nextTok} `));
   };
 
-  // Keyboard shortcuts: Enter -> Next after answer; 1-4 -> choice option; Ctrl+Space / F2 -> replay audio
+  // Keyboard shortcuts: Enter -> Next after answer; Ctrl+Enter -> Mark mastered & skip;
+  // Tab -> Reveal next sentence word; 1-4 -> choice option; Ctrl+Space / F2 -> replay; F3 -> 0.75x slow
   useEffect(() => {
     if (!sessionId || done || !current || panelWord) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (feedback === "idle" && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (user && current.id < 900000) {
+          vocabApi.updateWordStatus(current.id, "mastered").catch(() => {});
+        }
+        toast.success(`已标为已掌握并跳过：${current.word}`);
+        handleNext();
+        return;
+      }
+      if (
+        feedback === "idle" &&
+        e.key === "Tab" &&
+        mode === "sentence" &&
+        (sentenceSubMode === "listen" || sentenceSubMode === "recite")
+      ) {
+        e.preventDefault();
+        handleRevealNextSentenceWord();
+        return;
+      }
+      if (
+        cfg.keystrokeFeedback &&
+        feedback === "idle" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key.length === 1 || e.key === "Backspace")
+      ) {
+        const el = document.activeElement as HTMLElement | null;
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) {
+          playKeystrokeClick();
+        }
+      }
       if (feedback !== "idle" && e.key === "Enter") {
         e.preventDefault();
         handleNext();
@@ -1667,6 +1772,7 @@ function PracticeInner() {
     return () => window.removeEventListener("keydown", onKey);
   }, [
     cfg.accent,
+    cfg.keystrokeFeedback,
     cfg.playSpeed,
     choiceOptions,
     current,
@@ -1679,6 +1785,8 @@ function PracticeInner() {
     sentenceSubMode,
     sessionId,
     submitAnswer,
+    toast,
+    user,
   ]);
 
   const failedSyncCount = useMemo(
@@ -3067,6 +3175,18 @@ function PracticeInner() {
               >
                 {cfg.soundEffects ? "音效开" : "静音"}
               </button>
+              <PracticeRhythmPopover
+                value={{
+                  autoNextDelayMs: cfg.autoNextDelayMs,
+                  wrongReplayCount: cfg.wrongReplayCount,
+                  autoSubmitDelayMs: cfg.autoSubmitDelayMs,
+                  emptyEnterSkip: cfg.emptyEnterSkip,
+                  keystrokeFeedback: cfg.keystrokeFeedback,
+                  autoSubmit: cfg.autoSubmit,
+                  soundEffects: cfg.soundEffects,
+                }}
+                onChange={(patch) => updateCfg(patch)}
+              />
             </div>
 
             {/* Continuous Dictation Live Banner */}
@@ -3800,7 +3920,7 @@ function PracticeInner() {
           <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed">
             <li>• 支持 <strong>连字符/空格</strong>（well-known = well known）、<strong>千位逗号</strong>（1,000 = 1000）与变音符兼容。</li>
             <li>• 开启「雅思数字/单位判题」支持 <strong>twenty-one = 21</strong>、<strong>1st = first</strong>、<strong>5 kg = 5 kilograms</strong>、<strong>50% = 50 per cent</strong>。</li>
-            <li>• 快捷键：<code>F2</code> 重播发音 · <code>Enter</code> 下一题 · <code>1-4</code> 选择题快答。</li>
+            <li>• 快捷键：<code>F2</code> 重播 · <code>F3</code> 0.75x 慢读 · <code>Enter</code> 提交/下一题 · <code>Ctrl+Enter</code> 秒标熟词跳过 · <code>Tab</code> 句子提示下一词。</li>
           </ul>
         </div>
       </aside>

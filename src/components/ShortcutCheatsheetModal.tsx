@@ -24,6 +24,8 @@ const GROUPS: { title: string; items: { keys: string[]; desc: string }[] }[] = [
       { keys: ["F2", "Ctrl+Space"], desc: "按当前倍速重播单词或整句真人发音" },
       { keys: ["F3"], desc: "以 0.75x 慢速拆解重播当前句/词" },
       { keys: ["Enter"], desc: "提交作答 / 批改后进入下一题" },
+      { keys: ["Ctrl", "Enter"], desc: "一秒标为「已掌握」熟词并跳过下一题" },
+      { keys: ["Tab"], desc: "整句默写/听写时揭示并补全下一个词" },
       { keys: ["Space", "Backspace"], desc: "语义挖空听写时快速跳下一空 / 回上一空" },
       { keys: ["1", "2", "3"], desc: "标记式精听秒选：1 听懂 / 2 模糊 / 3 茫然" },
       { keys: ["1–4"], desc: "听音选义 / 看词选义四选一速答" },

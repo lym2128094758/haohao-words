@@ -608,3 +608,34 @@ export function playFeedbackTone(kind: "correct" | "wrong"): void {
     // Ignore autoplay / AudioContext restrictions cleanly
   }
 }
+
+export function playKeystrokeClick(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+    const ctx = sharedAudioCtx;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(720 + Math.random() * 140, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.018);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.032, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.022);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.025);
+  } catch {}
+}
