@@ -17,6 +17,7 @@ interface VocabCache {
   books: VocabularyBook[];
   byBook: Map<string, WordItem[]>;
   byId: Map<number, WordItem>;
+  byLower: Map<string, { item: WordItem; bookNames: string[] }>;
   allWords: WordItem[];
   cocaRank: Map<string, number>;
 }
@@ -33,6 +34,7 @@ function loadCache(): VocabCache {
   let books: VocabularyBook[] = [];
   const byBook = new Map<string, WordItem[]>();
   const byId = new Map<number, WordItem>();
+  const byLower = new Map<string, { item: WordItem; bookNames: string[] }>();
   const allWords: WordItem[] = [];
 
   if (fs.existsSync(catalogPath)) {
@@ -73,6 +75,25 @@ function loadCache(): VocabCache {
     for (const w of merged) {
       byId.set(w.id, w);
       allWords.push(w);
+      const lw = w.word.toLowerCase();
+      const existing = byLower.get(lw);
+      if (!existing) {
+        byLower.set(lw, { item: w, bookNames: [book.name] });
+      } else {
+        if (!existing.bookNames.includes(book.name)) {
+          existing.bookNames.push(book.name);
+        }
+        // Prefer richer entry with phonetic + example + meaning
+        const curScore =
+          (existing.item.phonetic ? 1 : 0) +
+          (existing.item.example ? 2 : 0) +
+          (existing.item.meaning ? 1 : 0);
+        const nextScore =
+          (w.phonetic ? 1 : 0) + (w.example ? 2 : 0) + (w.meaning ? 1 : 0);
+        if (nextScore > curScore) {
+          existing.item = w;
+        }
+      }
     }
   }
 
@@ -83,7 +104,7 @@ function loadCache(): VocabCache {
     if (!cocaRank.has(lw)) cocaRank.set(lw, idx + 1);
   });
 
-  const cache: VocabCache = { books, byBook, byId, allWords, cocaRank };
+  const cache: VocabCache = { books, byBook, byId, byLower, allWords, cocaRank };
   globalThis.__haohaoVocabCache = cache;
   return cache;
 }
@@ -235,4 +256,26 @@ export function findWordBooks(targetWord: string): { id: string; name: string; l
     }
   }
   return matched;
+}
+
+export function lookupExactWordMetadata(
+  word: string
+): {
+  word: string;
+  phonetic: string;
+  meaning: string;
+  example: string;
+  bookNames: string[];
+} | null {
+  const key = word.trim().toLowerCase();
+  if (!key) return null;
+  const hit = loadCache().byLower.get(key);
+  if (!hit) return null;
+  return {
+    word: hit.item.word,
+    phonetic: hit.item.phonetic || "",
+    meaning: hit.item.meaning || "",
+    example: hit.item.example || "",
+    bookNames: hit.bookNames.slice(0, 4),
+  };
 }

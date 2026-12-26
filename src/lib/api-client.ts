@@ -622,6 +622,45 @@ export const personalVocabApi = {
     apiRequest(`/personal-vocabularies/collections/${encodeURIComponent(vocabId)}/${wordId}`, {
       method: "DELETE",
     }),
+  resolveBatch: (text: string, vocabId?: string) =>
+    apiRequest<{
+      success: boolean;
+      data: {
+        summary: {
+          raw_count: number;
+          unique_count: number;
+          duplicate_in_input: number;
+          already_in_vocab: number;
+          auto_enriched: number;
+          unmatched: number;
+        };
+        items: {
+          word: string;
+          phonetic: string;
+          meaning: string;
+          example: string;
+          source_books: string[];
+          etymology_hint: string;
+          matched_catalog: boolean;
+          already_in_vocab: boolean;
+        }[];
+      };
+    }>("/personal-vocabularies/resolve-batch", {
+      method: "POST",
+      body: JSON.stringify({ text, vocab_id: vocabId }),
+    }),
+  importStructured: (
+    vocabId: string,
+    items: { word: string; phonetic?: string; meaning?: string; example?: string }[],
+    skipDuplicates = true
+  ) =>
+    apiRequest<{
+      success: boolean;
+      data: { imported: number; skipped_duplicates: number; items: any[] };
+    }>(`/personal-vocabularies/${encodeURIComponent(vocabId)}/import`, {
+      method: "POST",
+      body: JSON.stringify({ items, skip_duplicates: skipDuplicates }),
+    }),
   templateUrl: (format: "csv" | "txt") => `/api/personal-vocabularies/import-template?format=${format}`,
 };
 

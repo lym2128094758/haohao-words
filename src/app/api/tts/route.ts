@@ -15,6 +15,7 @@ const MAX_UNCACHED_PER_MIN_IP = 60;
 const VOICE_MAP: Record<string, string> = {
   "en-GB": "en-GB-SoniaNeural",
   "en-US": "en-US-JennyNeural",
+  "zh-CN": "zh-CN-XiaoxiaoNeural",
 };
 
 declare global {
@@ -114,7 +115,8 @@ async function synthesizeMp3(text: string, voice: string): Promise<Buffer> {
 export async function GET(req: NextRequest) {
   const rawText = req.nextUrl.searchParams.get("text") || "";
   const accentParam = req.nextUrl.searchParams.get("accent") || "en-GB";
-  const accent = accentParam === "en-US" ? "en-US" : "en-GB";
+  const accent =
+    accentParam === "en-US" ? "en-US" : accentParam === "zh-CN" ? "zh-CN" : "en-GB";
   const voice = VOICE_MAP[accent];
 
   const text = sanitizeText(rawText);

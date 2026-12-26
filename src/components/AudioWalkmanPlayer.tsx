@@ -5,16 +5,21 @@ import {
   Eye,
   EyeOff,
   Headphones,
+  Languages,
   MessageSquareQuote,
+  Moon,
   Pause,
   Play,
+  Repeat1,
   Shuffle,
   SkipBack,
   SkipForward,
   X,
 } from "lucide-react";
 import {
+  preloadChineseAudio,
   preloadWordAudio,
+  speakChinese,
   speakWord,
   SpeechRuntimeState,
   stopSpeaking,
@@ -37,6 +42,15 @@ interface AudioWalkmanPlayerProps {
   onClose: () => void;
 }
 
+const SLEEP_OPTIONS = [0, 15, 30, 45] as const;
+type SleepOption = (typeof SLEEP_OPTIONS)[number];
+
+function formatCountdown(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function AudioWalkmanPlayer({
   open,
   title,
@@ -52,6 +66,11 @@ export function AudioWalkmanPlayer({
   const [shuffled, setShuffled] = useState(false);
   const [hideEnglish, setHideEnglish] = useState(false);
   const [withExample, setWithExample] = useState(true);
+  const [bilingualLoop, setBilingualLoop] = useState(true);
+  const [repeatOne, setRepeatOne] = useState(false);
+  const [sleepMinutes, setSleepMinutes] = useState<SleepOption>(0);
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number>(0);
+  const [loopTick, setLoopTick] = useState(0);
   const [phaseLabel, setPhaseLabel] = useState("准备播放…");
   const [speechState, setSpeechState] = useState<SpeechRuntimeState>("idle");
 
@@ -93,6 +112,8 @@ export function AudioWalkmanPlayer({
       setPlaying(true);
     } else {
       stopLoop();
+      setSleepMinutes(0);
+      setSleepRemainingSec(0);
     }
     return () => stopLoop();
   }, [open, stopLoop]);
@@ -102,6 +123,31 @@ export function AudioWalkmanPlayer({
       setIndex(0);
     }
   }, [index, orderedWords.length]);
+
+  // Sleep Timer Countdown (15 / 30 / 45 min auto-stop)
+  useEffect(() => {
+    if (!open || !playing || sleepRemainingSec <= 0) return;
+    const iv = window.setInterval(() => {
+      setSleepRemainingSec((prev) => {
+        if (prev <= 1) {
+          setPlaying(false);
+          setSleepMinutes(0);
+          setPhaseLabel("睡眠定时已结束，晚安");
+          stopLoop();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [open, playing, sleepRemainingSec, stopLoop]);
+
+  const cycleSleepTimer = () => {
+    const nextIdx = (SLEEP_OPTIONS.indexOf(sleepMinutes) + 1) % SLEEP_OPTIONS.length;
+    const nextMin = SLEEP_OPTIONS[nextIdx];
+    setSleepMinutes(nextMin);
+    setSleepRemainingSec(nextMin * 60);
+  };
 
   // System / Lock-screen / Bluetooth Earbud MediaSession Controls
   useEffect(() => {
@@ -147,25 +193,35 @@ export function AudioWalkmanPlayer({
     const myToken = tokenRef.current;
     let played = 0;
 
-    // Preload current example + next word & example for zero-latency transitions
+    // Preload current meaning/example + next word for seamless zero-stall transitions
+    if (bilingualLoop && current.meaning?.trim()) {
+      preloadChineseAudio(current.meaning);
+    }
     if (withExample && current.example?.trim()) {
       preloadWordAudio(current.example.trim(), accent);
     }
     const nextWord = orderedWords[(index + 1) % orderedWords.length];
     if (nextWord?.word) {
       preloadWordAudio(nextWord.word, accent);
+      if (bilingualLoop && nextWord.meaning?.trim()) {
+        preloadChineseAudio(nextWord.meaning);
+      }
       if (withExample && nextWord.example?.trim()) {
         preloadWordAudio(nextWord.example.trim(), accent);
       }
     }
 
-    const advanceAfterGap = () => {
+    const advanceOrRepeat = (waitMs: number) => {
       if (tokenRef.current !== myToken) return;
-      setPhaseLabel(`回忆停顿 ${gapSec}s → 下一词`);
+      setPhaseLabel(repeatOne ? "A-B 单条复读中…" : `切换下一词…`);
       timerRef.current = setTimeout(() => {
         if (tokenRef.current !== myToken) return;
-        setIndex((prev) => (prev + 1) % orderedWords.length);
-      }, gapSec * 1000);
+        if (repeatOne) {
+          setLoopTick((t) => t + 1);
+        } else {
+          setIndex((prev) => (prev + 1) % orderedWords.length);
+        }
+      }, waitMs);
     };
 
     const playExampleIfEnabled = () => {
@@ -175,34 +231,71 @@ export function AudioWalkmanPlayer({
         setPhaseLabel("真人例句朗读中…");
         speakWord(ex, { accent, rate: speed }, () => {
           if (tokenRef.current !== myToken) return;
-          advanceAfterGap();
+          advanceOrRepeat(bilingualLoop ? 1100 : gapSec * 1000);
         });
       } else {
-        advanceAfterGap();
+        advanceOrRepeat(bilingualLoop ? 1000 : gapSec * 1000);
+      }
+    };
+
+    const playMeaningThenExample = () => {
+      if (tokenRef.current !== myToken) return;
+      const meaning = current.meaning?.trim();
+      if (bilingualLoop && meaning) {
+        setPhaseLabel("播报中文释义…");
+        speakChinese(meaning, Math.min(1.2, Math.max(0.9, speed)), () => {
+          if (tokenRef.current !== myToken) return;
+          if (withExample && current.example?.trim()) {
+            timerRef.current = setTimeout(playExampleIfEnabled, 550);
+          } else {
+            advanceOrRepeat(1000);
+          }
+        });
+      } else {
+        playExampleIfEnabled();
       }
     };
 
     const playStep = () => {
       if (tokenRef.current !== myToken) return;
       played += 1;
-      setPhaseLabel(`正在朗读第 ${played} / ${reps} 遍`);
+      setPhaseLabel(`英文朗读第 ${played} / ${reps} 遍`);
       speakWord(current.word, { accent, rate: speed }, () => {
         if (tokenRef.current !== myToken) return;
         if (played < reps) {
           setPhaseLabel("间隔停顿…");
-          timerRef.current = setTimeout(playStep, 800);
+          timerRef.current = setTimeout(playStep, 750);
+        } else if (bilingualLoop && current.meaning?.trim()) {
+          setPhaseLabel(`思考回忆 ${gapSec}s → 报中文`);
+          timerRef.current = setTimeout(playMeaningThenExample, gapSec * 1000);
         } else if (withExample && current.example?.trim()) {
           setPhaseLabel("准备朗读例句…");
           timerRef.current = setTimeout(playExampleIfEnabled, 650);
         } else {
-          advanceAfterGap();
+          setPhaseLabel(`回忆停顿 ${gapSec}s`);
+          advanceOrRepeat(gapSec * 1000);
         }
       });
     };
 
     playStep();
     return () => stopLoop();
-  }, [open, playing, current, index, orderedWords, accent, speed, reps, gapSec, withExample, stopLoop]);
+  }, [
+    open,
+    playing,
+    current,
+    index,
+    orderedWords,
+    accent,
+    speed,
+    reps,
+    gapSec,
+    withExample,
+    bilingualLoop,
+    repeatOne,
+    loopTick,
+    stopLoop,
+  ]);
 
   if (!open || !orderedWords.length || !current) return null;
 
@@ -210,7 +303,7 @@ export function AudioWalkmanPlayer({
     <div
       role="region"
       aria-label="随身磨耳朵播放器"
-      className="glass-popover animate-glass-pop fixed bottom-20 left-3 right-3 z-[60] rounded-[26px] p-4 shadow-2xl lg:bottom-6 lg:left-auto lg:right-6 lg:w-[440px]"
+      className="glass-popover animate-glass-pop fixed bottom-20 left-3 right-3 z-[60] rounded-[26px] p-4 shadow-2xl lg:bottom-6 lg:left-auto lg:right-6 lg:w-[460px]"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -222,9 +315,17 @@ export function AudioWalkmanPlayer({
             <Headphones className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[#101113]">
-              随身磨耳朵 · {title}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-xs font-semibold text-[#101113]">
+                随身磨耳朵 · {title}
+              </p>
+              {sleepRemainingSec > 0 && (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-violet-500/14 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-700">
+                  <Moon className="h-2.5 w-2.5" />
+                  {formatCountdown(sleepRemainingSec)}
+                </span>
+              )}
+            </div>
             <p className="text-[10px] text-[#696a6d]">
               第 {index + 1} / {orderedWords.length} 词 ·{" "}
               {speechState === "loading" ? "语音合成中…" : phaseLabel}
@@ -285,8 +386,69 @@ export function AudioWalkmanPlayer({
         )}
       </div>
 
-      {/* Playback Controls */}
-      <div className="mt-3 flex items-center justify-between gap-2">
+      {/* Mode Toggles Row: Ear-Training Bilingual Loop, A-B Repeat, Sleep Timer, Example */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setBilingualLoop((v) => !v)}
+            title="读英文 → 停顿思考 → 真人播报中文释义（盲听磨耳朵模式）"
+            className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-medium transition ${
+              bilingualLoop
+                ? "bg-emerald-500/15 text-emerald-700"
+                : "glass-pill text-[#52525b]"
+            }`}
+          >
+            <Languages className="h-3 w-3" />
+            {bilingualLoop ? "中英磨耳朵" : "仅读英文"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRepeatOne((v) => !v)}
+            title={repeatOne ? "关闭 A-B 单条循环复读" : "开启 A-B 单条循环复读"}
+            className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-medium transition ${
+              repeatOne
+                ? "bg-[#0066d6]/15 text-[#0055b8]"
+                : "glass-pill text-[#52525b]"
+            }`}
+          >
+            <Repeat1 className="h-3 w-3" />
+            {repeatOne ? "单条复读" : "顺序连播"}
+          </button>
+          {hasAnyExample && (
+            <button
+              type="button"
+              onClick={() => setWithExample((v) => !v)}
+              title={withExample ? "当前：含真人例句" : "当前：仅播词条"}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2 font-medium transition ${
+                withExample
+                  ? "bg-[#0066d6]/15 text-[#0055b8]"
+                  : "glass-pill text-[#52525b]"
+              }`}
+            >
+              <MessageSquareQuote className="h-3 w-3" />
+              {withExample ? "词+句" : "仅词"}
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={cycleSleepTimer}
+          title="睡前定时自动停止（点击切换 15/30/45 分钟）"
+          className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-medium transition ${
+            sleepMinutes > 0
+              ? "bg-violet-500/15 text-violet-700"
+              : "glass-pill text-[#52525b]"
+          }`}
+        >
+          <Moon className="h-3 w-3" />
+          {sleepMinutes > 0 ? `${sleepMinutes}分关` : "定时"}
+        </button>
+      </div>
+
+      {/* Main Transport + Speed / Accent / Reps / Gap Row */}
+      <div className="mt-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -312,21 +474,6 @@ export function AudioWalkmanPlayer({
           >
             {hideEnglish ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           </button>
-          {hasAnyExample && (
-            <button
-              type="button"
-              onClick={() => setWithExample((v) => !v)}
-              title={withExample ? "当前：单词 + 真人例句连播" : "当前：仅播单词"}
-              className={`inline-flex h-8 items-center gap-1 rounded-full px-2 text-[10px] font-medium transition ${
-                withExample
-                  ? "bg-[#0066d6]/15 text-[#0055b8]"
-                  : "glass-pill text-[#52525b]"
-              }`}
-            >
-              <MessageSquareQuote className="h-3 w-3" />
-              {withExample ? "词+句" : "仅词"}
-            </button>
-          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -378,7 +525,7 @@ export function AudioWalkmanPlayer({
           <button
             type="button"
             onClick={() => setReps((r) => (r === 1 ? 2 : r === 2 ? 3 : 1))}
-            title="每词朗读次数"
+            title="每词英文朗读次数"
             className="glass-pill rounded-full px-2 py-1 font-medium"
           >
             ×{reps}
@@ -386,7 +533,7 @@ export function AudioWalkmanPlayer({
           <button
             type="button"
             onClick={() => setGapSec((g) => (g === 1.5 ? 2.5 : g === 2.5 ? 4 : 1.5))}
-            title="词间停顿回忆秒数"
+            title="思考回忆停顿秒数"
             className="glass-pill rounded-full px-2 py-1 font-mono font-medium"
           >
             {gapSec}s

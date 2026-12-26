@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   Download,
   Edit3,
   FileUp,
@@ -17,6 +18,8 @@ import {
   Trash2,
   Upload,
   Volume2,
+  Wand2,
+  X,
 } from "lucide-react";
 import { personalVocabApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
@@ -55,6 +58,31 @@ function MyVocabulariesInner() {
   const [editingWord, setEditingWord] = useState<any | null>(null);
   const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
   const [walkmanOpen, setWalkmanOpen] = useState(false);
+
+  // Smart Batch Audit & Enrich Preview state
+  const [resolvingBatch, setResolvingBatch] = useState(false);
+  const [importingBatch, setImportingBatch] = useState(false);
+  const [auditSummary, setAuditSummary] = useState<{
+    raw_count: number;
+    unique_count: number;
+    duplicate_in_input: number;
+    already_in_vocab: number;
+    auto_enriched: number;
+    unmatched: number;
+  } | null>(null);
+  const [auditItems, setAuditItems] = useState<
+    {
+      word: string;
+      phonetic: string;
+      meaning: string;
+      example: string;
+      source_books: string[];
+      etymology_hint: string;
+      matched_catalog: boolean;
+      already_in_vocab: boolean;
+      selected: boolean;
+    }[]
+  >([]);
 
   const loadList = useCallback(async () => {
     const res = await personalVocabApi.list();
@@ -109,22 +137,84 @@ function MyVocabulariesInner() {
     if (!activeId || !importText.trim()) return;
     const res = await personalVocabApi.importText(activeId, importText);
     setImportText("");
-    toast.success(`成功导入 ${res.data.imported} 个词条`);
+    setAuditSummary(null);
+    setAuditItems([]);
+    const skipped = (res.data as any)?.skipped_duplicates || 0;
+    toast.success(
+      skipped > 0
+        ? `成功导入 ${res.data.imported} 词（自动跳过 ${skipped} 个重复词，并已补全音标与释义）`
+        : `成功导入 ${res.data.imported} 个词条（已自动补全音标与释义）`
+    );
     await Promise.all([loadWords(activeId), loadList()]);
+  };
+
+  const handleSmartResolve = async (rawOverride?: string) => {
+    const sourceText = rawOverride ?? importText;
+    if (!activeId || !sourceText.trim()) return;
+    setResolvingBatch(true);
+    try {
+      const res = await personalVocabApi.resolveBatch(sourceText, activeId);
+      setAuditSummary(res.data.summary);
+      setAuditItems(
+        (res.data.items || []).map((it) => ({
+          ...it,
+          selected: !it.already_in_vocab,
+        }))
+      );
+      toast.success(
+        `体检完成：自动补全 ${res.data.summary.auto_enriched} 词，发现 ${
+          res.data.summary.duplicate_in_input + res.data.summary.already_in_vocab
+        } 处重复`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "全库体检失败");
+    } finally {
+      setResolvingBatch(false);
+    }
+  };
+
+  const handleConfirmStructuredImport = async () => {
+    if (!activeId) return;
+    const chosen = auditItems.filter((it) => it.selected);
+    if (!chosen.length) {
+      toast.info("请至少勾选 1 个词条");
+      return;
+    }
+    setImportingBatch(true);
+    try {
+      const res = await personalVocabApi.importStructured(
+        activeId,
+        chosen.map((it) => ({
+          word: it.word,
+          phonetic: it.phonetic,
+          meaning: it.meaning,
+          example: it.example,
+        })),
+        true
+      );
+      setImportText("");
+      setAuditSummary(null);
+      setAuditItems([]);
+      toast.success(
+        res.data.skipped_duplicates > 0
+          ? `成功导入 ${res.data.imported} 个智能补全词条（跳过 ${res.data.skipped_duplicates} 个已存在词）`
+          : `成功导入 ${res.data.imported} 个智能补全词条`
+      );
+      await Promise.all([loadWords(activeId), loadList()]);
+    } catch (err: any) {
+      toast.error(err?.message || "批量导入失败");
+    } finally {
+      setImportingBatch(false);
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeId) return;
     const raw = await file.text();
-    const cleaned = raw
-      .split(/\r?\n/)
-      .filter((line, i) => !(i === 0 && /^word\s*,/i.test(line.trim())))
-      .join("\n");
-    const res = await personalVocabApi.importText(activeId, cleaned);
-    toast.success(`已从文件「${file.name}」导入 ${res.data.imported} 个词条`);
     e.target.value = "";
-    await Promise.all([loadWords(activeId), loadList()]);
+    setImportText(raw);
+    await handleSmartResolve(raw);
   };
 
   const handleCycleStatus = async (w: any) => {
@@ -375,23 +465,177 @@ function MyVocabulariesInner() {
               </div>
 
               <form onSubmit={handleImport} className="mt-4 space-y-3 border-t border-[#f0f0f2] pt-4">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-[#52525b]">
-                  <Upload className="h-3.5 w-3.5" /> 粘贴文本批量导入（每行如 <code>word - 释义</code>）
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-[#52525b]">
+                    <Upload className="h-3.5 w-3.5" /> 智能粘贴 / CSV 批量导入（支持仅粘贴英文词表，自动匹配全站 2 万词库补全音标、释义与词源）
+                  </p>
+                </div>
                 <textarea
                   rows={3}
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
-                  placeholder={"resilient - 有韧性的\nsymbiosis - 共生关系"}
+                  placeholder={
+                    "可直接粘贴纯英文单词表（换行/逗号/空格分隔），或带释义格式：\nresilient, ubiquitous, mitigate, pragmatic\nsymbiosis - 共生关系"
+                  }
                   className="w-full rounded-2xl border border-[#dedee0] p-3.5 text-xs outline-none focus:border-[#1d1d1f]"
                 />
-                <button
-                  type="submit"
-                  disabled={!importText.trim()}
-                  className="h-9 rounded-full bg-[#1d1d1f] px-5 text-xs font-medium text-white disabled:opacity-45"
-                >
-                  导入到当前词库
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!importText.trim() || resolvingBatch}
+                    onClick={() => handleSmartResolve()}
+                    className="glass-pill-blue inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[#1759a8] disabled:opacity-45"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    {resolvingBatch ? "正在全库匹配体检…" : "全库智能体检与补全"}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!importText.trim()}
+                    className="h-9 rounded-full bg-[#1d1d1f] px-5 text-xs font-medium text-white disabled:opacity-45"
+                  >
+                    直接去重导入
+                  </button>
+                </div>
+
+                {/* Smart Audit & Enrich Preview Panel */}
+                {auditSummary && auditItems.length > 0 && (
+                  <div className="glass-subcard mt-3 space-y-3 rounded-2xl p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded-full bg-[#1d1d1f] px-2.5 py-0.5 font-semibold text-white">
+                          去重后 {auditSummary.unique_count} 词
+                        </span>
+                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700">
+                          全库补全 {auditSummary.auto_enriched} 词
+                        </span>
+                        {auditSummary.duplicate_in_input > 0 && (
+                          <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-medium text-amber-800">
+                            合并输入重复 {auditSummary.duplicate_in_input}
+                          </span>
+                        )}
+                        {auditSummary.already_in_vocab > 0 && (
+                          <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 font-medium text-[#0055b8]">
+                            本词库已有 {auditSummary.already_in_vocab}（已默认取消勾选）
+                          </span>
+                        )}
+                        {auditSummary.unmatched > 0 && (
+                          <span className="rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[#52525b]">
+                            词库未收录 {auditSummary.unmatched}（可手填释义）
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuditSummary(null);
+                          setAuditItems([]);
+                        }}
+                        className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full"
+                        aria-label="收起体检预览"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                      {auditItems.map((it, idx) => (
+                        <div
+                          key={`${it.word}-${idx}`}
+                          className={`flex flex-wrap items-start justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                            it.already_in_vocab
+                              ? "border-black/[0.05] bg-black/[0.025] opacity-70"
+                              : "border-black/[0.07] bg-white/75"
+                          }`}
+                        >
+                          <label className="flex min-w-0 flex-1 items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={it.selected}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setAuditItems((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, selected: checked } : row
+                                  )
+                                );
+                              }}
+                              className="mt-1 h-3.5 w-3.5 rounded accent-[#0066d6]"
+                            />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <strong className="font-en-display text-sm text-[#101113]">
+                                  {it.word}
+                                </strong>
+                                {it.phonetic && (
+                                  <span className="font-mono text-[11px] text-[#696a6d]">
+                                    {it.phonetic}
+                                  </span>
+                                )}
+                                {it.already_in_vocab && (
+                                  <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-[#0055b8]">
+                                    本词库已有
+                                  </span>
+                                )}
+                                {it.source_books.slice(0, 2).map((bk) => (
+                                  <span
+                                    key={bk}
+                                    className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] text-[#52525b]"
+                                  >
+                                    {bk}
+                                  </span>
+                                ))}
+                              </div>
+                              <input
+                                value={it.meaning}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setAuditItems((prev) =>
+                                    prev.map((row, i) =>
+                                      i === idx ? { ...row, meaning: val } : row
+                                    )
+                                  );
+                                }}
+                                placeholder="补充中文释义（留空则记为自定义词条）"
+                                className="h-7 w-full rounded-lg border border-black/[0.08] bg-white/90 px-2.5 text-[11px] text-[#27272a] outline-none focus:border-[#0066d6]"
+                              />
+                              {it.etymology_hint && (
+                                <p className="truncate text-[10.5px] text-amber-800">
+                                  词源：{it.etymology_hint}
+                                </p>
+                              )}
+                            </div>
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAuditItems((prev) =>
+                            prev.map((row) => ({ ...row, selected: !row.already_in_vocab }))
+                          )
+                        }
+                        className="text-[11px] font-medium text-[#0066d6] hover:underline"
+                      >
+                        仅勾选本词库新词
+                      </button>
+                      <button
+                        type="button"
+                        disabled={importingBatch || !auditItems.some((it) => it.selected)}
+                        onClick={handleConfirmStructuredImport}
+                        className="glass-btn-dark inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-medium text-white disabled:opacity-45"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {importingBatch
+                          ? "正在导入…"
+                          : `确认导入已勾选的 ${auditItems.filter((it) => it.selected).length} 词`}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </form>
             </div>
 

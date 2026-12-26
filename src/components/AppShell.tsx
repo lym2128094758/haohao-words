@@ -58,6 +58,7 @@ import { useToast } from "./ToastProvider";
 import { SelectionLookupPopover } from "./SelectionLookupPopover";
 import { FocusPomodoroPopover } from "./FocusPomodoroPopover";
 import { ShortcutCheatsheetModal } from "./ShortcutCheatsheetModal";
+import { OfflineStatusPill, PwaInstallBannerButton, usePwaStatus } from "./PwaStatusBar";
 import { downloadLocalBackupJson, restoreLocalBackupJson } from "@/lib/local-backup";
 
 interface AppUser {
@@ -150,6 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const [savingAvatar, setSavingAvatar] = useState(false);
   const sessionIdRef = useRef(`sess_${Date.now()}`);
+  const pwa = usePwaStatus();
 
   useEffect(() => {
     const initialTypo = getTypographyPrefs();
@@ -570,6 +572,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content or Friendly Login Gate for Personal-Only Modules */}
+      <OfflineStatusPill isOnline={pwa.isOnline} />
       <div className={!isBarePage ? "pb-24 lg:pb-0" : ""}>
         {!isBarePage && !isGuestAllowed && !authChecked ? (
           <div className="flex min-h-[60vh] items-center justify-center">
@@ -1021,11 +1024,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
 
-              {/* Local Learning Data Backup & Restore */}
+              {/* Local Learning Data Backup & Restore + PWA App Install */}
               <div className="space-y-2 border-t border-black/[0.06] pt-3 text-xs">
                 <p className="text-[11px] font-medium text-[#8e8e93]">
-                  学习数据本地备份（错句本 / 自定义材料 / 考期计划 / 雅思草稿 / 偏好）
+                  离线安装与数据备份（错句本 / 自定义材料 / 考期计划 / 雅思草稿 / 偏好）
                 </p>
+                <PwaInstallBannerButton
+                  canPromptNative={pwa.canPromptNative}
+                  isStandalone={pwa.isStandalone}
+                  isIos={pwa.isIos}
+                  onTrigger={pwa.triggerInstall}
+                />
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"

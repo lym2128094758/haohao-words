@@ -72,8 +72,27 @@ function canUseNeuralTts(clean: string): boolean {
   return clean.length > 0 && clean.length <= 420 && /[a-zA-Z]/.test(clean);
 }
 
-function buildAudioSource(clean: string, accent: "en-US" | "en-GB", forceNeural = false): { key: string; url: string } {
-  if (!forceNeural && canUseDictVoice(clean)) {
+/**
+ * Cleans English POS prefixes (n., vt., adj., etc.) and trims long meanings so
+ * Chinese neural TTS reads the meaning smoothly for ear-training mode.
+ */
+export function cleanChineseMeaningForSpeech(raw: string): string {
+  const cleaned = String(raw || "")
+    .replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|int|aux|num|art|pl|abbr)\.\s*/gi, "")
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/[;；|]+/g, "，")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  return cleaned.length > 56 ? `${cleaned.slice(0, 56)}` : cleaned;
+}
+
+function buildAudioSource(
+  clean: string,
+  accent: "en-US" | "en-GB" | "zh-CN",
+  forceNeural = false
+): { key: string; url: string } {
+  if (accent !== "zh-CN" && !forceNeural && canUseDictVoice(clean)) {
     const type = accent === "en-GB" ? 1 : 2;
     return {
       key: `dict|${clean.toLowerCase()}|${accent}`,
@@ -88,7 +107,7 @@ function buildAudioSource(clean: string, accent: "en-US" | "en-GB", forceNeural 
 
 function getOrCreateCachedAudio(
   clean: string,
-  accent: "en-US" | "en-GB",
+  accent: "en-US" | "en-GB" | "zh-CN",
   forceNeural = false
 ): { audio: HTMLAudioElement; cacheKey: string } {
   const { key: cacheKey, url } = buildAudioSource(clean, accent, forceNeural);
@@ -257,4 +276,97 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
   }
 
   speakViaWebSpeech(clean, prefs, onEnd);
+}
+
+export function preloadChineseAudio(rawMeaning: string): void {
+  if (typeof window === "undefined") return;
+  const clean = cleanChineseMeaningForSpeech(rawMeaning);
+  if (!clean || !/[\u4e00-\u9fa5]/.test(clean)) return;
+  try {
+    const { audio } = getOrCreateCachedAudio(clean, "zh-CN", true);
+    if (audio.readyState === 0) {
+      audio.load();
+    }
+  } catch {}
+}
+
+export function speakChinese(rawMeaning: string, rate = 1.0, onEnd?: () => void): void {
+  const clean = cleanChineseMeaningForSpeech(rawMeaning);
+  if (typeof window === "undefined" || !clean) {
+    onEnd?.();
+    return;
+  }
+  stopSpeaking();
+
+  const fallbackWebSpeechZh = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      onEnd?.();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = "zh-CN";
+    u.rate = Math.max(0.75, Math.min(1.4, rate));
+    emitSpeechState("playing");
+    u.onend = () => {
+      emitSpeechState("idle");
+      onEnd?.();
+    };
+    u.onerror = () => {
+      emitSpeechState("idle");
+      onEnd?.();
+    };
+    window.speechSynthesis.speak(u);
+  };
+
+  try {
+    const { audio, cacheKey } = getOrCreateCachedAudio(clean, "zh-CN", true);
+    audio.playbackRate = Math.max(0.75, Math.min(1.5, rate));
+    try {
+      audio.currentTime = 0;
+    } catch {}
+    activeAudio = audio;
+
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.onplaying = null;
+      if (activeAudio === audio) {
+        activeAudio = null;
+        emitSpeechState("idle");
+      }
+      onEnd?.();
+    };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.onplaying = null;
+      if (activeAudio === audio) {
+        activeAudio = null;
+        emitSpeechState("idle");
+      }
+      audioCache.delete(cacheKey);
+      fallbackWebSpeechZh();
+    };
+
+    emitSpeechState(audio.readyState >= 3 ? "playing" : "loading");
+    audio.onplaying = () => {
+      if (!settled && activeAudio === audio) {
+        emitSpeechState("playing");
+      }
+    };
+    audio.onended = done;
+    audio.onerror = fail;
+    const p = audio.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(fail);
+    }
+  } catch {
+    fallbackWebSpeechZh();
+  }
 }

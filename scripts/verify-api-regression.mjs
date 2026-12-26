@@ -87,6 +87,7 @@ async function main() {
     ["POST", "/api/ai/translate-sentences"],
     ["GET", "/api/study-tools/wrong-sentences"],
     ["POST", "/api/study-tools/wrong-sentences/sync-vocab"],
+    ["POST", "/api/personal-vocabularies/resolve-batch"],
   ];
 
   for (const [method, endpoint] of authGates) {
@@ -184,6 +185,46 @@ async function main() {
     await r2.arrayBuffer();
     if (cacheHdr !== "HIT") throw new Error(`expected X-TTS-Cache: HIT on 2nd call, got "${cacheHdr}"`);
     return `${buf1.length}B MP3, 2nd call HIT`;
+  });
+
+  // 9. Chinese Neural TTS (zh-CN-XiaoxiaoNeural) for Ear-Training Walkman
+  await check("GET /api/tts?accent=zh-CN returns real Chinese MP3 & caches HIT", async () => {
+    const url = "/api/tts?text=%E6%9C%89%E9%9F%A7%E6%80%A7%E7%9A%84&accent=zh-CN";
+    const r1 = await fetchStatus(url);
+    if (r1.status !== 200) throw new Error(`first call HTTP ${r1.status}`);
+    const ct1 = r1.headers.get("content-type") || "";
+    const buf1 = Buffer.from(await r1.arrayBuffer());
+    if (!ct1.includes("audio/mpeg") || buf1.length < 3000) {
+      throw new Error(`unexpected zh-CN audio response: ${ct1}, ${buf1.length} bytes`);
+    }
+    const r2 = await fetchStatus(url);
+    const cacheHdr = r2.headers.get("x-tts-cache") || "";
+    await r2.arrayBuffer();
+    if (cacheHdr !== "HIT") throw new Error(`expected zh-CN HIT, got "${cacheHdr}"`);
+    return `${buf1.length}B zh-CN MP3, 2nd call HIT`;
+  });
+
+  // 10. PWA Manifest, Icons & Service Worker Shell
+  await check("PWA manifest.json, icon-192.png & sw.js serve cleanly", async () => {
+    const mRes = await fetchStatus("/manifest.json");
+    if (mRes.status !== 200) throw new Error(`manifest HTTP ${mRes.status}`);
+    const manifest = await mRes.json();
+    if (!Array.isArray(manifest.icons) || manifest.icons.length < 3) {
+      throw new Error("manifest missing PNG icons");
+    }
+    if (!Array.isArray(manifest.shortcuts) || manifest.shortcuts.length < 4) {
+      throw new Error("manifest missing 4 shortcuts");
+    }
+    const iRes = await fetchStatus("/icons/icon-192.png");
+    if (iRes.status !== 200 || !(iRes.headers.get("content-type") || "").includes("image/png")) {
+      throw new Error(`icon-192.png invalid: ${iRes.status}`);
+    }
+    const swRes = await fetchStatus("/sw.js");
+    const swText = await swRes.text();
+    if (swRes.status !== 200 || !swText.includes("haohao-tts-v1")) {
+      throw new Error(`sw.js missing TTS cache shell`);
+    }
+    return `${manifest.icons.length} icons, ${manifest.shortcuts.length} shortcuts, sw.js v3`;
   });
 
   console.log(`\n=== SUMMARY: ${passed} PASSED, ${failed} FAILED ===`);
