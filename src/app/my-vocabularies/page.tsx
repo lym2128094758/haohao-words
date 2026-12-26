@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -10,7 +11,9 @@ import {
   Download,
   Edit3,
   FileUp,
+  FolderPlus,
   Headphones,
+  Package,
   PenTool,
   Plus,
   Printer,
@@ -27,11 +30,18 @@ import { formatWordMeaning } from "@/lib/format";
 import {
   exportWordListAnkiTsv,
   exportWordListCsv,
+  exportWordListEudicCsv,
+  exportWordListMaiMemoTxt,
   openPrintableDictationSheet,
 } from "@/lib/word-export";
 import { useToast } from "@/components/ToastProvider";
-import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import type { QuickCardWord } from "@/components/WordAiMemoryPanel";
 import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
+
+const WordAiMemoryPanel = dynamic(
+  () => import("@/components/WordAiMemoryPanel").then((m) => m.WordAiMemoryPanel),
+  { ssr: false }
+);
 
 const STATUS_CYCLE = ["unlearned", "learning", "mastered"] as const;
 const STATUS_TEXT: Record<string, { label: string; cls: string }> = {
@@ -59,9 +69,15 @@ function MyVocabulariesInner() {
   const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
   const [walkmanOpen, setWalkmanOpen] = useState(false);
 
-  // Smart Batch Audit & Enrich Preview state
+  // Smart Batch Audit & Enrich Preview state (supports Anki .apkg/.tsv, Eudic XML/CSV, MaiMemo TXT)
   const [resolvingBatch, setResolvingBatch] = useState(false);
   const [importingBatch, setImportingBatch] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [detectedSource, setDetectedSource] = useState<{
+    formatLabel: string;
+    suggestedDeckName: string;
+    warning?: string | null;
+  } | null>(null);
   const [auditSummary, setAuditSummary] = useState<{
     raw_count: number;
     unique_count: number;
@@ -76,6 +92,7 @@ function MyVocabulariesInner() {
       phonetic: string;
       meaning: string;
       example: string;
+      tag?: string;
       source_books: string[];
       etymology_hint: string;
       matched_catalog: boolean;
@@ -152,6 +169,7 @@ function MyVocabulariesInner() {
     const sourceText = rawOverride ?? importText;
     if (!activeId || !sourceText.trim()) return;
     setResolvingBatch(true);
+    setDetectedSource(null);
     try {
       const res = await personalVocabApi.resolveBatch(sourceText, activeId);
       setAuditSummary(res.data.summary);
@@ -173,8 +191,7 @@ function MyVocabulariesInner() {
     }
   };
 
-  const handleConfirmStructuredImport = async () => {
-    if (!activeId) return;
+  const handleConfirmStructuredImport = async (createNewDeckName?: string) => {
     const chosen = auditItems.filter((it) => it.selected);
     if (!chosen.length) {
       toast.info("请至少勾选 1 个词条");
@@ -182,8 +199,17 @@ function MyVocabulariesInner() {
     }
     setImportingBatch(true);
     try {
+      let targetId = activeId;
+      if (createNewDeckName) {
+        const created = await personalVocabApi.create(createNewDeckName.trim().slice(0, 48));
+        targetId = created.data.id;
+      }
+      if (!targetId) {
+        toast.info("请先新建或选择一个词库");
+        return;
+      }
       const res = await personalVocabApi.importStructured(
-        activeId,
+        targetId,
         chosen.map((it) => ({
           word: it.word,
           phonetic: it.phonetic,
@@ -195,12 +221,17 @@ function MyVocabulariesInner() {
       setImportText("");
       setAuditSummary(null);
       setAuditItems([]);
+      setDetectedSource(null);
       toast.success(
-        res.data.skipped_duplicates > 0
+        createNewDeckName
+          ? `已新建「${createNewDeckName}」并导入 ${res.data.imported} 个词条`
+          : res.data.skipped_duplicates > 0
           ? `成功导入 ${res.data.imported} 个智能补全词条（跳过 ${res.data.skipped_duplicates} 个已存在词）`
           : `成功导入 ${res.data.imported} 个智能补全词条`
       );
-      await Promise.all([loadWords(activeId), loadList()]);
+      await loadList();
+      setActiveId(targetId);
+      await loadWords(targetId);
     } catch (err: any) {
       toast.error(err?.message || "批量导入失败");
     } finally {
@@ -211,10 +242,30 @@ function MyVocabulariesInner() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeId) return;
-    const raw = await file.text();
     e.target.value = "";
-    setImportText(raw);
-    await handleSmartResolve(raw);
+    setResolvingBatch(true);
+    try {
+      const res = await personalVocabApi.parseFile(file, activeId);
+      setDetectedSource({
+        formatLabel: res.data.format_label,
+        suggestedDeckName: res.data.suggested_deck_name,
+        warning: res.data.warning,
+      });
+      setAuditSummary(res.data.summary);
+      setAuditItems(
+        (res.data.items || []).map((it) => ({
+          ...it,
+          selected: !it.already_in_vocab,
+        }))
+      );
+      toast.success(
+        `已识别【${res.data.format_label}】：提取 ${res.data.summary.unique_count} 词，全库补全 ${res.data.summary.auto_enriched} 词`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "词库文件解析失败");
+    } finally {
+      setResolvingBatch(false);
+    }
   };
 
   const handleCycleStatus = async (w: any) => {
@@ -370,7 +421,7 @@ function MyVocabulariesInner() {
                 <div>
                   <h2 className="text-xl font-semibold text-[#101113]">{activeVocab.name}</h2>
                   <p className="mt-0.5 text-xs text-[#696a6d]">
-                    共 {words.length} 个词条 · 支持批量粘贴、CSV/TXT 上传导入与听写练习
+                    共 {words.length} 个词条 · 兼容 Anki `.apkg` / 欧路词典 XML·CSV / 墨墨背单词 TXT 双向迁移
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -389,67 +440,138 @@ function MyVocabulariesInner() {
                       >
                         <Headphones className="h-3.5 w-3.5" /> 磨耳朵连播
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openPrintableDictationSheet(
-                            words.map((w) => ({
-                              word: w.word,
-                              phonetic: w.phonetic,
-                              meaning: w.meaning,
-                            })),
-                            activeVocab.name
-                          )
-                        }
-                        className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
-                      >
-                        <Printer className="h-3.5 w-3.5" /> A4 默写纸
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          exportWordListAnkiTsv(
-                            words.map((w) => ({
-                              word: w.word,
-                              phonetic: w.phonetic,
-                              meaning: w.meaning,
-                              example: w.example,
-                              tag: activeVocab.name,
-                            })),
-                            activeVocab.name
-                          );
-                          toast.success(`已导出 ${words.length} 词为 Anki .tsv`);
-                        }}
-                        className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
-                      >
-                        <Download className="h-3.5 w-3.5" /> Anki
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          exportWordListCsv(
-                            words.map((w) => ({
-                              word: w.word,
-                              phonetic: w.phonetic,
-                              meaning: w.meaning,
-                              example: w.example,
-                              tag: activeVocab.name,
-                            })),
-                            activeVocab.name
-                          );
-                          toast.success(`已导出 ${words.length} 词为 CSV`);
-                        }}
-                        className="glass-pill inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium"
-                      >
-                        <Download className="h-3.5 w-3.5" /> CSV
-                      </button>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setExportMenuOpen((v) => !v)}
+                          className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#101113]"
+                        >
+                          <Package className="h-3.5 w-3.5 text-[#0066d6]" /> 多端导出 ▾
+                        </button>
+                        {exportMenuOpen && (
+                          <div className="glass-panel absolute right-0 top-11 z-30 w-64 space-y-1 rounded-2xl p-2 shadow-xl">
+                            <p className="px-2.5 py-1 text-[10.5px] font-semibold text-[#8e8e93]">
+                              跨工具双向迁移导出
+                            </p>
+                            <a
+                              href={personalVocabApi.exportUrl(activeId, "apkg")}
+                              download
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                toast.success(`正在打包 Anki 真牌组包「${activeVocab.name}.apkg」`);
+                              }}
+                              className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold text-[#0055b8] transition hover:bg-[#0066d6]/10"
+                            >
+                              <span>Anki 牌组安装包 (.apkg)</span>
+                              <span className="rounded bg-[#0066d6]/15 px-1.5 py-0.5 text-[10px]">双击直导</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                exportWordListAnkiTsv(
+                                  words.map((w) => ({
+                                    word: w.word,
+                                    phonetic: w.phonetic,
+                                    meaning: w.meaning,
+                                    example: w.example,
+                                    tag: activeVocab.name,
+                                  })),
+                                  activeVocab.name
+                                );
+                                toast.success(`已导出 ${words.length} 词为 Anki .tsv`);
+                              }}
+                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-[#1d1d1f] transition hover:bg-black/[0.05]"
+                            >
+                              <span>Anki 制表符笔记 (.tsv)</span>
+                              <span className="text-[10px] text-[#8e8e93]">含标签列</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                exportWordListEudicCsv(
+                                  words.map((w) => ({
+                                    word: w.word,
+                                    phonetic: w.phonetic,
+                                    meaning: w.meaning,
+                                    example: w.example,
+                                    tag: activeVocab.name,
+                                  })),
+                                  activeVocab.name
+                                );
+                                toast.success(`已导出 ${words.length} 词为欧路词典 CSV`);
+                              }}
+                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-[#1d1d1f] transition hover:bg-black/[0.05]"
+                            >
+                              <span>欧路词典生词本 (.csv)</span>
+                              <span className="text-[10px] text-[#8e8e93]">含音标释义</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                exportWordListMaiMemoTxt(
+                                  words.map((w) => ({ word: w.word })),
+                                  activeVocab.name
+                                );
+                                toast.success(`已导出 ${words.length} 词为墨墨分章词库 (.txt)`);
+                              }}
+                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-[#1d1d1f] transition hover:bg-black/[0.05]"
+                            >
+                              <span>墨墨背单词云词库 (.txt)</span>
+                              <span className="text-[10px] text-[#8e8e93]">#List 自动分章</span>
+                            </button>
+                            <div className="my-1 border-t border-black/[0.06]" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                exportWordListCsv(
+                                  words.map((w) => ({
+                                    word: w.word,
+                                    phonetic: w.phonetic,
+                                    meaning: w.meaning,
+                                    example: w.example,
+                                    tag: activeVocab.name,
+                                  })),
+                                  activeVocab.name
+                                );
+                                toast.success(`已导出 ${words.length} 词为 Excel CSV`);
+                              }}
+                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-[#52525b] transition hover:bg-black/[0.05]"
+                            >
+                              <span>通用 Excel 表格 (.csv)</span>
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                openPrintableDictationSheet(
+                                  words.map((w) => ({
+                                    word: w.word,
+                                    phonetic: w.phonetic,
+                                    meaning: w.meaning,
+                                  })),
+                                  activeVocab.name
+                                );
+                              }}
+                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-[#52525b] transition hover:bg-black/[0.05]"
+                            >
+                              <span>A4 默写练习卷</span>
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </>
                   )}
-                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e5e5e6] bg-[#fafafa] px-3.5 text-xs font-medium text-[#101113] hover:bg-[#f0f0f2]">
-                    <FileUp className="h-3.5 w-3.5" /> 上传 CSV / TXT
+                  <label className="glass-pill-blue inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#1759a8]">
+                    <FileUp className="h-3.5 w-3.5" /> 导入 .apkg / 欧路 / 墨墨
                     <input
                       type="file"
-                      accept=".csv,.txt"
+                      accept=".apkg,.tsv,.csv,.txt,.xml"
                       onChange={handleFileUpload}
                       className="hidden"
                     />
@@ -467,7 +589,7 @@ function MyVocabulariesInner() {
               <form onSubmit={handleImport} className="mt-4 space-y-3 border-t border-[#f0f0f2] pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-[#52525b]">
-                    <Upload className="h-3.5 w-3.5" /> 智能粘贴 / CSV 批量导入（支持仅粘贴英文词表，自动匹配全站 2 万词库补全音标、释义与词源）
+                    <Upload className="h-3.5 w-3.5" /> 多格式智能导入（支持直接上传 Anki `.apkg`/`.tsv`、欧路 XML/CSV、墨墨 `#List` TXT，或粘贴任意词表自动补全音标释义与词源）
                   </p>
                 </div>
                 <textarea
@@ -501,6 +623,21 @@ function MyVocabulariesInner() {
                 {/* Smart Audit & Enrich Preview Panel */}
                 {auditSummary && auditItems.length > 0 && (
                   <div className="glass-subcard mt-3 space-y-3 rounded-2xl p-4">
+                    {detectedSource && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0066d6]/20 bg-[#0066d6]/[0.06] px-3 py-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-[#0066d6] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
+                            已识别：{detectedSource.formatLabel}
+                          </span>
+                          <span className="font-medium text-[#101113]">
+                            原牌组/文件名：{detectedSource.suggestedDeckName}
+                          </span>
+                          {detectedSource.warning && (
+                            <span className="text-[11px] text-amber-800">{detectedSource.warning}</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className="rounded-full bg-[#1d1d1f] px-2.5 py-0.5 font-semibold text-white">
@@ -530,6 +667,7 @@ function MyVocabulariesInner() {
                         onClick={() => {
                           setAuditSummary(null);
                           setAuditItems([]);
+                          setDetectedSource(null);
                         }}
                         className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full"
                         aria-label="收起体检预览"
@@ -622,17 +760,32 @@ function MyVocabulariesInner() {
                       >
                         仅勾选本词库新词
                       </button>
-                      <button
-                        type="button"
-                        disabled={importingBatch || !auditItems.some((it) => it.selected)}
-                        onClick={handleConfirmStructuredImport}
-                        className="glass-btn-dark inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-medium text-white disabled:opacity-45"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {importingBatch
-                          ? "正在导入…"
-                          : `确认导入已勾选的 ${auditItems.filter((it) => it.selected).length} 词`}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {detectedSource?.suggestedDeckName && (
+                          <button
+                            type="button"
+                            disabled={importingBatch || !auditItems.some((it) => it.selected)}
+                            onClick={() =>
+                              handleConfirmStructuredImport(detectedSource.suggestedDeckName)
+                            }
+                            className="glass-pill-blue inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[#1759a8] disabled:opacity-45"
+                          >
+                            <FolderPlus className="h-3.5 w-3.5" />
+                            新建「{detectedSource.suggestedDeckName.slice(0, 12)}」并导入
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={importingBatch || !auditItems.some((it) => it.selected)}
+                          onClick={() => handleConfirmStructuredImport()}
+                          className="glass-btn-dark inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-medium text-white disabled:opacity-45"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {importingBatch
+                            ? "正在导入…"
+                            : `导入当前词库 (${auditItems.filter((it) => it.selected).length} 词)`}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

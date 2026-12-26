@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlignLeft,
@@ -11,6 +12,7 @@ import {
   FolderPlus,
   Headphones,
   Languages,
+  Layers,
   ListOrdered,
   Loader2,
   PenTool,
@@ -31,7 +33,7 @@ import {
 import { useToast } from "@/components/ToastProvider";
 import { useApp } from "@/components/AppShell";
 import { GlassSelect } from "@/components/GlassSelect";
-import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
+import type { PanelTab, QuickCardWord } from "@/components/WordAiMemoryPanel";
 import { AudioWalkmanPlayer, WalkmanWord } from "@/components/AudioWalkmanPlayer";
 import { READER_HANDOFF_KEY, saveCustomArticleHistory } from "@/lib/daily-goal";
 import {
@@ -40,6 +42,23 @@ import {
   ReaderCategoryId,
   ReaderPassage,
 } from "@/lib/reader-passages";
+
+const WordAiMemoryPanel = dynamic(
+  () => import("@/components/WordAiMemoryPanel").then((m) => m.WordAiMemoryPanel),
+  { ssr: false }
+);
+
+const SyntaxDissectionWorkbench = dynamic(
+  () => import("@/components/SyntaxDissectionWorkbench").then((m) => m.SyntaxDissectionWorkbench),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="glass-subcard mt-4 rounded-2xl p-8 text-center text-xs text-[#696a6d]">
+        正在加载 54 句外刊长难句逐层解剖台…
+      </div>
+    ),
+  }
+);
 
 type ExamTierId = "cet4" | "cet6" | "ielts" | "gre";
 
@@ -115,7 +134,7 @@ export default function ArticleReaderPage() {
   const [excludeMastered, setExcludeMastered] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  const [viewMode, setViewMode] = useState<"article" | "sentences">("article");
+  const [viewMode, setViewMode] = useState<"article" | "sentences" | "syntax">("article");
   const [showTranslation, setShowTranslation] = useState(false);
   const [enabledTiers, setEnabledTiers] = useState<Set<ExamTierId>>(new Set(ALL_TIERS));
 
@@ -526,6 +545,17 @@ export default function ArticleReaderPage() {
                 >
                   <ListOrdered className="h-3.5 w-3.5" /> 逐句精听 ({result.sentences?.length || 0})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("syntax")}
+                  className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition ${
+                    viewMode === "syntax"
+                      ? "bg-[#0066d6] text-white shadow-xs"
+                      : "glass-pill-blue text-[#1759a8]"
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5" /> 长难句解剖台 (54句)
+                </button>
                 {activePassage && (
                   <button
                     type="button"
@@ -564,8 +594,13 @@ export default function ArticleReaderPage() {
               })}
             </div>
 
-            {/* Mode A: Flowing Color-Coded Article View */}
-            {viewMode === "article" ? (
+            {/* Mode A / B / C */}
+            {viewMode === "syntax" ? (
+              <SyntaxDissectionWorkbench
+                activePassageId={activePassageId}
+                onSendToListening={sendTextToSentenceListening}
+              />
+            ) : viewMode === "article" ? (
               <div className="mt-4 space-y-4">
                 <div className="whitespace-pre-wrap font-en-display text-[16px] leading-[1.95] text-[#1d1d1f]">
                   {result.segments.map((seg, idx) => {

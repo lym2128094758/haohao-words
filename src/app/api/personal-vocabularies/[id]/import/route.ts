@@ -43,7 +43,7 @@ export async function POST(
   const candidates: StructuredImportItem[] = [];
 
   if (Array.isArray(body.items) && body.items.length > 0) {
-    for (const raw of body.items.slice(0, 300)) {
+    for (const raw of body.items.slice(0, 500)) {
       const word = String(raw?.word || "").trim();
       if (!word) continue;
       candidates.push({
@@ -59,7 +59,7 @@ export async function POST(
       .map((l) => l.trim())
       .filter(Boolean);
 
-    for (const line of lines.slice(0, 300)) {
+    for (const line of lines.slice(0, 500)) {
       const parts = line.split(/[\t|,:：-]\s*/);
       const word = (parts[0] || "").trim();
       if (!word) continue;

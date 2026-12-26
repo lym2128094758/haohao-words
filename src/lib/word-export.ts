@@ -73,6 +73,7 @@ export function exportWordListAnkiTsv(items: ExportWordItem[], filenameBase: str
   const lines = [
     "#separator:tab",
     "#html:true",
+    "#tags column:3",
     "#columns:Front\tBack\tTags",
     ...items.map((w) => {
       const front = `<b>${escapeHtml(cleanTab(w.word))}</b>${
@@ -89,6 +90,50 @@ export function exportWordListAnkiTsv(items: ExportWordItem[], filenameBase: str
     lines.join("\n"),
     `${sanitizeFilename(filenameBase)}_anki.tsv`,
     "text/tab-separated-values;charset=utf-8"
+  );
+}
+
+/**
+ * Download Eudic (欧路词典) compatible CSV wordbook (UTF-8 BOM).
+ */
+export function exportWordListEudicCsv(items: ExportWordItem[], filenameBase: string): void {
+  if (!items.length) return;
+  const header = ["序号", "单词", "音标", "解释", "例句", "生词本"];
+  const rows = items.map((w, idx) => [
+    String(idx + 1),
+    w.word,
+    w.phonetic || "",
+    w.meaning || "",
+    w.example || "",
+    w.tag || filenameBase,
+  ]);
+  const csv =
+    "\uFEFF" +
+    [header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+  triggerDownload(csv, `${sanitizeFilename(filenameBase)}_eudic.csv`, "text/csv;charset=utf-8");
+}
+
+/**
+ * Download MaiMemo (墨墨背单词) compatible grouped TXT (#List 1, #List 2...).
+ */
+export function exportWordListMaiMemoTxt(
+  items: ExportWordItem[],
+  filenameBase: string,
+  chapterSize = 50
+): void {
+  if (!items.length) return;
+  const lines: string[] = [];
+  for (let i = 0; i < items.length; i += chapterSize) {
+    lines.push(`#List ${Math.floor(i / chapterSize) + 1}`);
+    for (const w of items.slice(i, i + chapterSize)) {
+      if (w.word.trim()) lines.push(w.word.trim());
+    }
+    lines.push("");
+  }
+  triggerDownload(
+    lines.join("\r\n"),
+    `${sanitizeFilename(filenameBase)}_maimemo.txt`,
+    "text/plain;charset=utf-8"
   );
 }
 

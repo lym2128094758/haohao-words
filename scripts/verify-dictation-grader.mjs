@@ -265,8 +265,133 @@ assertEq(
   ["m"]
 );
 
+// === Syntax Dissection Library & Anki/Eudic/MaiMemo Bidirectional Codec Cases ===
+console.log("\n=== Syntax Dissection & Vocabulary Exchange Codec Verification ===");
+const syntaxMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/reader-syntax-data.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(syntaxMod.exports, require, syntaxMod);
+
+const { DISSECTED_SENTENCES, getDissectedFullEnglish } = syntaxMod.exports;
+const uniquePassageIds = new Set(DISSECTED_SENTENCES.map((s) => s.passageId));
+assertEq(
+  "54 dissected sentences cover all 18 reader passages with core + skeleton + template",
+  [
+    DISSECTED_SENTENCES.length === 54,
+    uniquePassageIds.size === 18,
+    DISSECTED_SENTENCES.every(
+      (s) =>
+        s.segments.some((seg) => seg.role === "core") &&
+        Boolean(s.skeletonEn) &&
+        Boolean(s.templateFrame) &&
+        getDissectedFullEnglish(s).length > 30
+    ),
+  ],
+  [true, true, true]
+);
+
+const exchangeMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/vocab-exchange.ts"), "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+        esModuleInterop: true,
+      },
+    }
+  ).outputText
+)(exchangeMod.exports, require, exchangeMod);
+
+const {
+  buildAnkiApkgBuffer,
+  parseAnkiApkgBuffer,
+  parseExchangeText,
+  buildMaiMemoTxtString,
+} = exchangeMod.exports;
+
+const sampleWords = [
+  {
+    word: "resilience",
+    phonetic: "/rɪˈzɪljəns/",
+    meaning: "n. 韧性；复原力",
+    example: "Institutional resilience depends on adaptive curiosity.",
+  },
+  {
+    word: "mitigate",
+    phonetic: "/ˈmɪtɪɡeɪt/",
+    meaning: "v. 缓解；减轻",
+    example: "Practical policies mitigate urban risks.",
+  },
+  {
+    word: "ubiquitous",
+    phonetic: "/juːˈbɪkwɪtəs/",
+    meaning: "adj. 无处不在的",
+    example: "Smartphones have become ubiquitous.",
+  },
+];
+
+const apkgBuf = buildAnkiApkgBuffer("雅思外刊精读牌组", sampleWords);
+const decodedApkg = parseAnkiApkgBuffer(apkgBuf, "ielts.apkg");
+assertEq(
+  "Anki .apkg binary round-trip preserves ZIP magic, deck name, and all 3 notes",
+  [
+    apkgBuf[0] === 0x50 && apkgBuf[1] === 0x4b,
+    decodedApkg.format,
+    decodedApkg.deckName,
+    decodedApkg.items.length,
+    decodedApkg.items[0].word,
+    decodedApkg.items[0].phonetic,
+    decodedApkg.items[0].meaning,
+  ],
+  [true, "anki_apkg", "雅思外刊精读牌组", 3, "resilience", "/rɪˈzɪljəns/", "n. 韧性；复原力"]
+);
+
+const eudicXmlParsed = parseExchangeText(
+  `<wordbook><item><word>paradigm</word><phonetic>/ˈpærədaɪm/</phonetic><trans><![CDATA[n. 范式；典范]]></trans><tags>考研</tags></item></wordbook>`,
+  "eudic.xml"
+);
+assertEq(
+  "Eudic XML wordbook auto-detected and decoded accurately",
+  [eudicXmlParsed.format, eudicXmlParsed.items[0].word, eudicXmlParsed.items[0].meaning],
+  ["eudic_xml", "paradigm", "n. 范式；典范"]
+);
+
+const maimemoTxt = buildMaiMemoTxtString(sampleWords, 2);
+const maimemoParsed = parseExchangeText(maimemoTxt, "maimemo.txt");
+assertEq(
+  "MaiMemo grouped #List TXT round-trip preserves chapters & all words",
+  [maimemoParsed.format, maimemoParsed.items.length, maimemoParsed.items[0].tag, maimemoParsed.items[2].tag],
+  ["maimemo_txt", 3, "List 1", "List 2"]
+);
+
+const ankiTsvParsed = parseExchangeText(
+  `#separator:tab\n#html:true\n<b>pragmatic</b><br><span style="color:#666">/præɡˈmætɪk/</span>\tadj. 务实的<br><br><i>A pragmatic balance benefits society.</i>\tIELTS`,
+  "deck_anki.tsv"
+);
+assertEq(
+  "Anki HTML .tsv parser strips tags and extracts word/phonetic/meaning/example",
+  [
+    ankiTsvParsed.format,
+    ankiTsvParsed.items[0].word,
+    ankiTsvParsed.items[0].phonetic,
+    ankiTsvParsed.items[0].meaning,
+  ],
+  ["anki_tsv", "pragmatic", "/præɡˈmætɪk/", "adj. 务实的"]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 49 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 54 VERIFICATION ASSERTIONS PASSED!");

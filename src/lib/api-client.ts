@@ -690,6 +690,50 @@ export const personalVocabApi = {
       method: "POST",
       body: JSON.stringify({ items, skip_duplicates: skipDuplicates }),
     }),
+  parseFile: async (file: File, vocabId?: string) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (vocabId) fd.append("vocab_id", vocabId);
+    const res = await fetch(`${API_BASE}/personal-vocabularies/parse-file`, {
+      method: "POST",
+      body: fd,
+      credentials: "include",
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.error?.message || `解析失败 (${res.status})`);
+    }
+    return json as {
+      success: boolean;
+      data: {
+        detected_format: string;
+        format_label: string;
+        suggested_deck_name: string;
+        warning: string | null;
+        summary: {
+          raw_count: number;
+          unique_count: number;
+          duplicate_in_input: number;
+          already_in_vocab: number;
+          auto_enriched: number;
+          unmatched: number;
+        };
+        items: {
+          word: string;
+          phonetic: string;
+          meaning: string;
+          example: string;
+          tag: string;
+          source_books: string[];
+          etymology_hint: string;
+          matched_catalog: boolean;
+          already_in_vocab: boolean;
+        }[];
+      };
+    };
+  },
+  exportUrl: (id: string, format: "apkg" | "eudic-csv" | "eudic-txt" | "maimemo") =>
+    `/api/personal-vocabularies/${encodeURIComponent(id)}/export?format=${format}`,
   templateUrl: (format: "csv" | "txt") => `/api/personal-vocabularies/import-template?format=${format}`,
 };
 

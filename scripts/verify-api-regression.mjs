@@ -89,6 +89,8 @@ async function main() {
     ["GET", "/api/study-tools/wrong-sentences"],
     ["POST", "/api/study-tools/wrong-sentences/sync-vocab"],
     ["POST", "/api/personal-vocabularies/resolve-batch"],
+    ["POST", "/api/personal-vocabularies/parse-file"],
+    ["GET", "/api/personal-vocabularies/pv_demo_1/export?format=apkg"],
     ["GET", "/api/statistics/stubborn-words"],
   ];
 
