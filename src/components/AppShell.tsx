@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -63,6 +64,11 @@ import { OfflineStatusPill, PwaInstallBannerButton, usePwaStatus } from "./PwaSt
 import { downloadLocalBackupJson, restoreLocalBackupJson } from "@/lib/local-backup";
 import { downloadStudyNotebookMarkdown } from "@/lib/markdown-notebook";
 
+const OmniCommandPalette = dynamic(
+  () => import("./OmniCommandPalette").then((m) => m.OmniCommandPalette),
+  { ssr: false }
+);
+
 interface AppUser {
   id: number;
   phone: string | null;
@@ -116,6 +122,8 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/synonym-match") ||
     pathname.startsWith("/collocations") ||
+    pathname.startsWith("/polysemy") ||
+    pathname.startsWith("/minimal-pairs") ||
     pathname.startsWith("/guides") ||
     pathname.startsWith("/ielts")
   ) {
@@ -338,6 +346,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/ai-memory", label: "AI 情景剧场", desc: "用短剧串联记住生词", icon: Sparkles, match: (p: string) => p.startsWith("/ai-memory") },
     { href: "/reader", label: "外刊精读解剖", desc: "18 篇外刊与 54 句长难句", icon: FileText, match: (p: string) => p.startsWith("/reader") },
     { href: "/collocations", label: "高频搭配实战", desc: "210 组动词短语与学术搭配", icon: ArrowLeftRight, match: (p: string) => p.startsWith("/collocations") },
+    { href: "/polysemy", label: "熟词僻义突击", desc: "150 组旧义 vs 考场僻义", icon: Compass, match: (p: string) => p.startsWith("/polysemy") },
+    { href: "/minimal-pairs", label: "音标辨音特训", desc: "84 组最小对立组盲听", icon: Volume2, match: (p: string) => p.startsWith("/minimal-pairs") },
   ];
 
   const myMenuActive = myMenuItems.some((item) => item.match(pathname));
@@ -360,6 +370,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/answer-prediction", label: "答案词预判训练", icon: Compass, desc: "60 题 Part 1–4 预判+英音" },
     { href: "/synonym-match", label: "高频同义替换", icon: ArrowLeftRight, desc: "150 组剑桥真题同义速配" },
     { href: "/collocations", label: "高频搭配实战", icon: BookOpen, desc: "210 组动词短语与学术搭配" },
+    { href: "/polysemy", label: "熟词僻义突击本", icon: Compass, desc: "150 组真题一词多义排雷" },
+    { href: "/minimal-pairs", label: "音标最小对立组", icon: Volume2, desc: "84 组易混音素盲听特训" },
     { href: "/reader", label: "外刊精读解剖", icon: FileText, desc: "18 篇外刊 + 54 句长难句" },
     { href: "/flashcards", label: "FSRS 智能闪卡", icon: Layers, desc: "间隔记忆复习" },
     { href: "/ai-memory", label: "AI 情景剧场", icon: Sparkles, desc: "7 大题材微短剧" },
@@ -378,6 +390,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/answer-prediction") ||
     pathname.startsWith("/synonym-match") ||
     pathname.startsWith("/collocations") ||
+    pathname.startsWith("/polysemy") ||
+    pathname.startsWith("/minimal-pairs") ||
     pathname.startsWith("/flashcards") ||
     pathname.startsWith("/ai-memory") ||
     pathname.startsWith("/study-tools") ||
@@ -1157,60 +1171,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Global Spotlight Quick Search Modal (Ctrl/Cmd + K) */}
+      {/* Global Spotlight Omni-Search & Command Palette (Ctrl/Cmd + K) */}
       {quickJumpOpen && (
-        <div
-          className="fixed inset-0 z-[210] flex items-start justify-center bg-slate-900/35 px-4 pt-[16vh] backdrop-blur-md"
-          onClick={() => setQuickJumpOpen(false)}
-        >
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-label="快速查词"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const trimmed = quickJumpQ.trim();
-              setQuickJumpOpen(false);
-              if (trimmed) {
-                router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-              } else {
-                router.push("/search");
-              }
-            }}
-            onClick={(e) => e.stopPropagation()}
-            className="glass-popover animate-glass-pop w-full max-w-lg overflow-hidden rounded-[26px] p-3"
-          >
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6e6e73]" />
-              <input
-                value={quickJumpQ}
-                onChange={(e) => setQuickJumpQ(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
-                    e.stopPropagation();
-                  }
-                }}
-                autoFocus
-                placeholder="输入英文单词或中文释义，回车查词…"
-                className="h-12 w-full bg-transparent pl-10 pr-20 text-base text-[#111318] outline-none placeholder:text-[#8e8e93]"
-              />
-              <button
-                type="submit"
-                className="glass-btn-dark absolute right-1.5 h-9 rounded-full px-4 text-xs font-medium text-white"
-              >
-                查词
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] px-3 pt-2.5 text-[11px] text-[#8e8e93]">
-              <div className="flex items-center gap-2">
-                <span>支持 12.5 万词库 + 柯林斯权威词典</span>
-              </div>
-              <span className="inline-flex items-center gap-1">
-                <SlidersHorizontal className="h-3 w-3" /> Esc 关闭
-              </span>
-            </div>
-          </form>
-        </div>
+        <OmniCommandPalette
+          open={quickJumpOpen}
+          initialQuery={quickJumpQ}
+          onClose={() => {
+            setQuickJumpOpen(false);
+            setQuickJumpQ("");
+          }}
+        />
       )}
       {/* Global Double-Click / Selection Quick Word Lookup Popover */}
       <SelectionLookupPopover />

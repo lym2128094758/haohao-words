@@ -53,6 +53,8 @@ async function main() {
     "/vocab-compare",
     "/synonym-match",
     "/collocations",
+    "/polysemy",
+    "/minimal-pairs",
     "/answer-prediction",
     "/flashcards",
     "/statistics",
@@ -310,6 +312,32 @@ async function main() {
       throw new Error(`missing enriched graph fields: ${JSON.stringify(sample)}`);
     }
     return `${featured.length} featured roots, spect=${words.length} words (e.g. ${sample.word}: ${sample.morpheme_formula})`;
+  });
+
+  // 13. Unified Cross-Domain Omni-Search (Ctrl+K Command Palette Backend)
+  await check("GET /api/omni-search aggregates hits across words, collocations, polysemy & minimal pairs", async () => {
+    const r1 = await fetchStatus("/api/omni-search?q=mitigate");
+    if (r1.status !== 200) throw new Error(`mitigate HTTP ${r1.status}`);
+    const j1 = await r1.json();
+    const g1 = (j1?.data?.groups || []).map((g) => g.id);
+    if (!g1.includes("words") || !g1.includes("collocations")) {
+      throw new Error(`mitigate missing expected groups: ${g1.join(",")}`);
+    }
+
+    const r2 = await fetchStatus("/api/omni-search?q=address");
+    const j2 = await r2.json();
+    const g2 = (j2?.data?.groups || []).map((g) => g.id);
+    if (!g2.includes("polysemy")) {
+      throw new Error(`address missing polysemy group: ${g2.join(",")}`);
+    }
+
+    const r3 = await fetchStatus("/api/omni-search?q=sheep");
+    const j3 = await r3.json();
+    const g3 = (j3?.data?.groups || []).map((g) => g.id);
+    if (!g3.includes("minimal_pairs")) {
+      throw new Error(`sheep missing minimal_pairs group: ${g3.join(",")}`);
+    }
+    return `mitigate=[${g1.join(",")}], address->polysemy, sheep->minimal_pairs`;
   });
 
   console.log(`\n=== SUMMARY: ${passed} PASSED, ${failed} FAILED ===`);

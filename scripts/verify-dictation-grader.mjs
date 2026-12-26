@@ -434,8 +434,85 @@ assertEq(
   [210, 210, true, true]
 );
 
+// === Polysemy 150-Item & Minimal Pairs 84-Pair Integrity Checks ===
+const polyExtraMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/polysemy-extra.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(polyExtraMod.exports, require, polyExtraMod);
+
+const polyMod = { exports: {} };
+const polyReq = (id) => (id === "./polysemy-extra" ? polyExtraMod.exports : require(id));
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/polysemy-data.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(polyMod.exports, polyReq, polyMod);
+
+const { ALL_POLYSEMY, POLYSEMY_CATEGORIES } = polyMod.exports;
+const uniquePolyIds = new Set(ALL_POLYSEMY.map((p) => p.id));
+const polyCatsAll30 = POLYSEMY_CATEGORIES.every(
+  (c) => ALL_POLYSEMY.filter((p) => p.category === c.id).length === 30
+);
+const polyAllValid = ALL_POLYSEMY.every(
+  (p) =>
+    Boolean(p.word) &&
+    Boolean(p.commonMeaning) &&
+    Boolean(p.examMeaning) &&
+    p.extraDistractors.length === 2 &&
+    Boolean(p.examExample) &&
+    Boolean(p.examExampleCn) &&
+    Boolean(p.memoryHook)
+);
+assertEq(
+  "Polysemy Lab has 150 unique entries (30x5 categories) with valid traps & hooks",
+  [ALL_POLYSEMY.length, uniquePolyIds.size, polyCatsAll30, polyAllValid],
+  [150, 150, true, true]
+);
+
+const mpMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/minimal-pairs-data.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(mpMod.exports, require, mpMod);
+
+const { MINIMAL_PAIRS, MINIMAL_PAIR_CATEGORIES } = mpMod.exports;
+const uniqueMpIds = new Set(MINIMAL_PAIRS.map((m) => m.id));
+const mpCatsAll14 = MINIMAL_PAIR_CATEGORIES.every(
+  (c) => MINIMAL_PAIRS.filter((m) => m.category === c.id).length === 14
+);
+const mpAllValid = MINIMAL_PAIRS.every(
+  (m) =>
+    Boolean(m.wordA) &&
+    Boolean(m.wordB) &&
+    Boolean(m.phoneticA) &&
+    Boolean(m.phoneticB) &&
+    Boolean(m.sentenceA) &&
+    Boolean(m.sentenceB) &&
+    Boolean(m.mouthTip)
+);
+assertEq(
+  "Minimal Pairs Lab has 84 unique pairs (14x6 categories, 168 words) with IPA & mouth tips",
+  [MINIMAL_PAIRS.length, uniqueMpIds.size, mpCatsAll14, mpAllValid],
+  [84, 84, true, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 55 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 57 VERIFICATION ASSERTIONS PASSED!");
