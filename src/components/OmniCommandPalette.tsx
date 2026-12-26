@@ -40,6 +40,7 @@ const QUICK_COMMANDS: {
 }[] = [
   { id: "cmd-practice", title: "听写与整句精听训练", subtitle: "听音拼写、语义挖空、影子跟读", href: "/practice", badge: "高频", icon: PenTool },
   { id: "cmd-etym", title: "词源博物馆 & 36 词根图谱", subtitle: "交互辐射图谱滚雪球串记派生词", href: "/etymology?tab=graph", badge: "36 词根", icon: ScrollText },
+  { id: "cmd-builder", title: "词素拼词闯关（Morpheme Builder）", subtitle: "120 高频学术词前缀/词根/后缀积木拼装与猜义", href: "/etymology?tab=builder", badge: "120 词", icon: Layers },
   { id: "cmd-reader", title: "18 篇外刊精读 & 54 句长难句解剖", subtitle: "四级分色标词 + 三段逐层剥壳", href: "/reader", badge: "54 长难句", icon: FileText },
   { id: "cmd-colloc", title: "高频动词短语与学术固定搭配", subtitle: "6 大考场赛道 210 组挖空与盲听", href: "/collocations", badge: "210 组", icon: Link2 },
   { id: "cmd-poly", title: "真题熟词僻义突击本", subtitle: "150 词中学旧义 vs 考场僻义排雷", href: "/polysemy", badge: "150 词", icon: ArrowLeftRight },

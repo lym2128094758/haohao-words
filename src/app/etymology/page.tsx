@@ -11,6 +11,7 @@ import {
   Layers,
   Loader2,
   Network,
+  Puzzle,
   RefreshCw,
   ScrollText,
   Search,
@@ -35,6 +36,15 @@ const RootGraphExplorer = dynamic(() => import("@/components/RootGraphExplorer")
   loading: () => (
     <div className="glass-panel rounded-[26px] py-16 text-center text-xs text-[#696a6d]">
       正在加载交互式词根辐射图谱…
+    </div>
+  ),
+});
+
+const MorphemeBuilderLab = dynamic(() => import("@/components/MorphemeBuilderLab"), {
+  ssr: false,
+  loading: () => (
+    <div className="glass-panel rounded-[26px] py-16 text-center text-xs text-[#696a6d]">
+      正在加载 120 词词素拼装实验室…
     </div>
   ),
 });
@@ -93,9 +103,13 @@ function EtymologyMuseumInner() {
   const initialWordParam = (searchParams.get("word") || "").trim();
   const initialTabParam = searchParams.get("tab");
 
-  const [activeTab, setActiveTab] = useState<"explore" | "graph" | "lineages" | "vocab" | "bookmarks">(
+  const [activeTab, setActiveTab] = useState<
+    "explore" | "graph" | "builder" | "lineages" | "vocab" | "bookmarks"
+  >(
     initialTabParam === "graph"
       ? "graph"
+      : initialTabParam === "builder"
+      ? "builder"
       : initialTabParam === "lineages"
       ? "lineages"
       : initialTabParam === "vocab"
@@ -390,6 +404,7 @@ function EtymologyMuseumInner() {
             {[
               { id: "explore" as const, label: "今日一词 · 词源卡", icon: ScrollText },
               { id: "graph" as const, label: "词根图谱 (36 家族)", icon: Network },
+              { id: "builder" as const, label: "词素拼词闯关 (120 词)", icon: Puzzle },
               {
                 id: "lineages" as const,
                 label: `文明一脉 (${curatedCount} 词)`,
@@ -786,6 +801,8 @@ function EtymologyMuseumInner() {
         </div>
       ) : activeTab === "graph" ? (
         <RootGraphExplorer dark={dark} onInspectWord={(word) => lookupWord(word, false)} />
+      ) : activeTab === "builder" ? (
+        <MorphemeBuilderLab dark={dark} onInspectWord={(word) => lookupWord(word, false)} />
       ) : (
         /* Personal Etymology Bookmarks ("记忆本") — Book-Excerpt Style */
         <div className="space-y-3">

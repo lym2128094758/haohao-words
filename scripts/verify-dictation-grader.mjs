@@ -511,8 +511,39 @@ assertEq(
   [84, 84, true, true]
 );
 
+const morphBuilderMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/morpheme-builder-data.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(morphBuilderMod.exports, require, morphBuilderMod);
+
+const { MORPHEME_CHALLENGES, MORPHEME_GROUPS } = morphBuilderMod.exports;
+const uniqueMorphIds = new Set(MORPHEME_CHALLENGES.map((m) => m.id));
+const morphGroupsAll30 = MORPHEME_GROUPS.every(
+  (g) => MORPHEME_CHALLENGES.filter((m) => m.group === g.id).length === 30
+);
+const morphAllValid = MORPHEME_CHALLENGES.every(
+  (m) =>
+    Boolean(m.word) &&
+    m.pieces.length >= 2 &&
+    m.distractors.length >= 3 &&
+    Boolean(m.spellingNote) &&
+    Boolean(m.example) &&
+    Boolean(m.exampleCn)
+);
+assertEq(
+  "Morpheme Builder has 120 unique challenges (30x4 groups) with pieces, distractors & rules",
+  [MORPHEME_CHALLENGES.length, uniqueMorphIds.size, morphGroupsAll30, morphAllValid],
+  [120, 120, true, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 57 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 58 VERIFICATION ASSERTIONS PASSED!");
