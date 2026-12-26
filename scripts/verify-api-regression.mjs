@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+// Production-safe API, Security Gate, and Core Business Contract Regression Suite
+// Usage:
+//   node scripts/verify-api-regression.mjs
+//   BASE_URL=http://127.0.0.1 node scripts/verify-api-regression.mjs
+
+const BASE_URL = (process.env.BASE_URL || "http://127.0.0.1:3000").replace(/\/+$/, "");
+
+let passed = 0;
+let failed = 0;
+
+function pass(name, detail = "") {
+  passed += 1;
+  console.log(`[PASS] ${name}${detail ? ` => ${detail}` : ""}`);
+}
+
+function fail(name, detail = "") {
+  failed += 1;
+  console.error(`[FAIL] ${name}${detail ? ` => ${detail}` : ""}`);
+}
+
+async function check(name, fn) {
+  try {
+    const info = await fn();
+    pass(name, typeof info === "string" ? info : "");
+  } catch (err) {
+    fail(name, err?.message || String(err));
+  }
+}
+
+async function fetchStatus(path, opts = {}) {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    redirect: "manual",
+    ...opts,
+  });
+  return res;
+}
+
+async function main() {
+  console.log(`=== Running API & Security Regression Suite against ${BASE_URL} ===\n`);
+
+  // 1. Core Pages SSR HTTP 200
+  const pages = [
+    "/",
+    "/practice",
+    "/ielts",
+    "/etymology",
+    "/guides",
+    "/reader",
+    "/search",
+    "/typing-game",
+    "/vocab-test",
+    "/synonym-match",
+    "/answer-prediction",
+    "/flashcards",
+    "/statistics",
+    "/login",
+    "/vocabulary/ielts-high",
+  ];
+
+  for (const p of pages) {
+    await check(`SSR HTTP 200 ${p}`, async () => {
+      const res = await fetchStatus(p);
+      if (res.status !== 200) throw new Error(`expected 200, got ${res.status}`);
+      return "200 OK";
+    });
+  }
+
+  // 2. Custom 404 Error Page
+  await check("Custom 404 page returns HTTP 404 with Chinese fallback", async () => {
+    const res = await fetchStatus("/non-existent-regression-check-404");
+    const html = await res.text();
+    if (res.status !== 404) throw new Error(`expected 404, got ${res.status}`);
+    if (!html.includes("找不到这个页面")) throw new Error("missing custom 404 Chinese UI text");
+    return "404 custom UI";
+  });
+
+  // 3. Unauthenticated Auth & IDOR Security Gates (read-only / rejected before mutation)
+  const authGates = [
+    ["DELETE", "/api/personal-vocabularies/words/pw_demo_1"],
+    ["PUT", "/api/personal-vocabularies/words/pw_demo_1"],
+    ["DELETE", "/api/personal-vocabularies/pv_demo_1"],
+    ["DELETE", "/api/personal-vocabularies/collections/pv_demo_1/1"],
+    ["GET", "/api/admin/statistics/overview"],
+    ["GET", "/api/admin/errors"],
+    ["POST", "/api/ai/ielts-writing"],
+    ["POST", "/api/ai/translate-sentences"],
+    ["GET", "/api/study-tools/wrong-sentences"],
+    ["POST", "/api/study-tools/wrong-sentences/sync-vocab"],
+  ];
+
+  for (const [method, endpoint] of authGates) {
+    await check(`Auth gate ${method} ${endpoint} -> 401`, async () => {
+      const res = await fetchStatus(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "POST" || method === "PUT" ? JSON.stringify({}) : undefined,
+      });
+      if (res.status !== 401) throw new Error(`expected 401, got ${res.status}`);
+      return "401 blocked";
+    });
+  }
+
+  // 4. Client-Errors Oversized Payload Protection (413)
+  await check("POST /api/client-errors rejects >4KB payload with 413", async () => {
+    const res = await fetchStatus("/api/client-errors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "x".repeat(5000),
+    });
+    if (res.status !== 413) throw new Error(`expected 413, got ${res.status}`);
+    return "413 payload rejected";
+  });
+
+  // 5. 12-Topic Sentence Pool API
+  await check("GET /api/practice/sentences?meta=topics returns 12 topics & 12k+ unique sentences", async () => {
+    const res = await fetchStatus("/api/practice/sentences?meta=topics");
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const total = json?.data?.total_unique_sentences || 0;
+    const topics = json?.data?.topics || [];
+    if (total < 12000) throw new Error(`total_unique_sentences too small: ${total}`);
+    if (topics.length !== 12) throw new Error(`expected 12 topics, got ${topics.length}`);
+    return `${total} sentences / ${topics.length} topics`;
+  });
+
+  await check("GET /api/practice/sentences?topic=ielts_num returns bilingual items", async () => {
+    const res = await fetchStatus("/api/practice/sentences?topic=ielts_num&mode=random&limit=5");
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const items = json?.data?.items || [];
+    if (items.length < 5) throw new Error(`expected >=5 items, got ${items.length}`);
+    if (!items[0].example || !items[0].example_cn) throw new Error("missing bilingual fields");
+    return `${items.length} items`;
+  });
+
+  // 6. Confusable Words Trainer API
+  await check("GET /api/practice/confusables returns >=18 curated groups", async () => {
+    const res = await fetchStatus("/api/practice/confusables");
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const count = json?.data?.curated_count || 0;
+    if (count < 18) throw new Error(`expected >=18 curated groups, got ${count}`);
+    return `${count} groups`;
+  });
+
+  await check("GET /api/practice/confusables?q=desert finds dessert", async () => {
+    const res = await fetchStatus("/api/practice/confusables?q=desert");
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const neighbors = json?.data?.neighbors || [];
+    if (!neighbors.some((n) => String(n.word).toLowerCase() === "dessert")) {
+      throw new Error(`dessert not found in neighbors: ${neighbors.map((n) => n.word).join(",")}`);
+    }
+    return `matched ${neighbors.length} confusables`;
+  });
+
+  // 7. Dynamic 6-Band Vocab Test Pool
+  await check("GET /api/vocab-test/generate?count=24 returns 24 tiered words across 6 bands", async () => {
+    const res = await fetchStatus("/api/vocab-test/generate?count=24");
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const items = json?.data?.items || [];
+    const pool = json?.data?.total_pool || 0;
+    if (items.length !== 24) throw new Error(`expected 24 items, got ${items.length}`);
+    if (pool < 15000) throw new Error(`pool too small: ${pool}`);
+    return `24 items from ${pool} unique pool`;
+  });
+
+  // 8. Neural TTS Synthesis + Disk Cache HIT Verification
+  await check("GET /api/tts returns real audio/mpeg MP3 & 2nd call hits disk cache", async () => {
+    const url = "/api/tts?text=The%20government%20has%20announced%20a%20new%20policy.&accent=en-GB";
+    const r1 = await fetchStatus(url);
+    if (r1.status !== 200) throw new Error(`first call HTTP ${r1.status}`);
+    const ct1 = r1.headers.get("content-type") || "";
+    const buf1 = Buffer.from(await r1.arrayBuffer());
+    if (!ct1.includes("audio/mpeg") || buf1.length < 5000) {
+      throw new Error(`unexpected audio response: ${ct1}, ${buf1.length} bytes`);
+    }
+
+    const r2 = await fetchStatus(url);
+    if (r2.status !== 200) throw new Error(`second call HTTP ${r2.status}`);
+    const cacheHdr = r2.headers.get("x-tts-cache") || "";
+    await r2.arrayBuffer();
+    if (cacheHdr !== "HIT") throw new Error(`expected X-TTS-Cache: HIT on 2nd call, got "${cacheHdr}"`);
+    return `${buf1.length}B MP3, 2nd call HIT`;
+  });
+
+  console.log(`\n=== SUMMARY: ${passed} PASSED, ${failed} FAILED ===`);
+  if (failed > 0) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error("Fatal regression runner error:", err);
+  process.exit(1);
+});

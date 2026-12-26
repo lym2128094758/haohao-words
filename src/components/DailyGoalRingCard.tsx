@@ -99,12 +99,14 @@ export function DailyGoalRingCard({
 
   return (
     <section
-      className={`glass-panel rounded-[26px] ${compact ? "p-4 sm:p-5" : "p-5 sm:p-6"}`}
+      className={`glass-panel rounded-[26px] ${
+        compact ? "flex h-full flex-col justify-between p-4 sm:p-5" : "p-5 sm:p-6"
+      }`}
       aria-label="今日学习目标与连续打卡"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3.5">
         {/* Left: Dual Progress Rings */}
-        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+        <div className={`flex flex-wrap items-center ${compact ? "gap-3.5 sm:gap-4" : "gap-4 sm:gap-6"}`}>
           {/* Words Ring */}
           <div className="flex items-center gap-3">
             <div className="relative flex items-center justify-center">

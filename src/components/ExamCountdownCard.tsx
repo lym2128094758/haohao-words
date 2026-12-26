@@ -28,6 +28,7 @@ interface ExamCountdownCardProps {
   todayReviewedFlashcards?: number;
   serverTodayWords?: number;
   serverTodaySentences?: number;
+  compact?: boolean;
 }
 
 export function ExamCountdownCard({
@@ -36,6 +37,7 @@ export function ExamCountdownCard({
   todayReviewedFlashcards = 0,
   serverTodayWords = 0,
   serverTodaySentences = 0,
+  compact = false,
 }: ExamCountdownCardProps) {
   const [plan, setPlan] = useState<ExamPlanConfig>(getDefaultExamPlan);
   const [editing, setEditing] = useState(false);
@@ -98,7 +100,9 @@ export function ExamCountdownCard({
 
   return (
     <section
-      className="glass-panel rounded-[26px] p-5 sm:p-6"
+      className={`glass-panel flex h-full flex-col justify-between rounded-[26px] ${
+        compact ? "p-4 sm:p-5" : "p-5 sm:p-6"
+      }`}
       aria-label="考前倒计时与每日三步路线图"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

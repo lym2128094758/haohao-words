@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
-    "start": "next start -p 3000"
+    "start": "next start -p 3000",
+    "verify:grader": "node scripts/verify-dictation-grader.mjs",
+    "verify:api": "node scripts/verify-api-regression.mjs"
   },
   "dependencies": {
     "@fontsource/lora": "^5.3.1",
