@@ -2,11 +2,13 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   BookMarked,
   Clock,
+  Headphones,
   Lightbulb,
   Search,
   Sparkles,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import { GuideChapter, STUDY_GUIDES } from "@/lib/study-guides-data";
 import { speakWord } from "@/lib/speech";
+import { READER_HANDOFF_KEY, saveCustomArticleHistory } from "@/lib/daily-goal";
 
 function accentChip(accent: GuideChapter["accent"]) {
   switch (accent) {
@@ -33,8 +36,23 @@ function accentChip(accent: GuideChapter["accent"]) {
 }
 
 export default function StudyGuidesPage() {
+  const router = useRouter();
   const [activeChapterId, setActiveChapterId] = useState<string>(STUDY_GUIDES[0].id);
   const [query, setQuery] = useState("");
+
+  const sendSentencesToListening = (sentences: string[]) => {
+    const clean = sentences.map((s) => s.trim()).filter(Boolean);
+    if (!clean.length) return;
+    const joined = clean.join("\n");
+    saveCustomArticleHistory(joined, clean.length);
+    try {
+      sessionStorage.setItem(
+        READER_HANDOFF_KEY,
+        JSON.stringify({ text: joined, savedAt: Date.now() })
+      );
+    } catch {}
+    router.push("/practice?mode=sentence&source=custom");
+  };
 
   const q = query.trim().toLowerCase();
 
@@ -274,29 +292,76 @@ export default function StudyGuidesPage() {
                 </div>
               )}
 
-              {/* Clickable Pronounceable Example Words */}
-              {sec.speakExamples && sec.speakExamples.length > 0 && (
-                <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-                  {sec.speakExamples.map((ex) => (
-                    <button
-                      key={ex.word}
-                      type="button"
-                      onClick={() => speakWord(ex.word)}
-                      className="glass-subcard flex items-start justify-between gap-2 rounded-2xl p-3.5 text-left transition hover:bg-white/85"
-                    >
-                      <div className="min-w-0">
-                        <strong className="font-en-display text-sm font-semibold text-[#0055b8]">
-                          {ex.word}
-                        </strong>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#52525b]">{ex.note}</p>
+              {/* Clickable Pronounceable Example Words / Drillable Sentence Frames */}
+              {sec.speakExamples && sec.speakExamples.length > 0 && (() => {
+                const sentenceExamples = sec.speakExamples.filter(
+                  (ex) => ex.word.trim().split(/\s+/).length >= 5
+                );
+                const isSentenceSection = sentenceExamples.length > 0;
+                return (
+                  <div className="mt-5 space-y-2.5">
+                    {isSentenceSection && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[#696a6d]">
+                          点击任意句即可真人发声，或一键送入精听默写工作台反复磨耳朵：
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendSentencesToListening(sentenceExamples.map((e) => e.word))
+                          }
+                          className="glass-pill-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#1759a8]"
+                        >
+                          <Headphones className="h-3.5 w-3.5" />
+                          送本节 {sentenceExamples.length} 句去精听默写
+                        </button>
                       </div>
-                      <span className="glass-pill mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#0066d6]">
-                        <Volume2 className="h-3.5 w-3.5" />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+                    )}
+                    <div className={`grid gap-2.5 ${isSentenceSection ? "grid-cols-1" : "sm:grid-cols-2"}`}>
+                      {sec.speakExamples.map((ex) => {
+                        const isLongSent = ex.word.trim().split(/\s+/).length >= 5;
+                        return (
+                          <div
+                            key={ex.word}
+                            className="glass-subcard flex items-start justify-between gap-3 rounded-2xl p-3.5 text-left transition hover:bg-white/85"
+                          >
+                            <div
+                              className="min-w-0 flex-1 cursor-pointer"
+                              onClick={() => speakWord(ex.word)}
+                            >
+                              <strong className="font-en-display text-sm font-semibold leading-relaxed text-[#0055b8]">
+                                {ex.word}
+                              </strong>
+                              <p className="mt-1 text-xs leading-relaxed text-[#52525b]">{ex.note}</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => speakWord(ex.word)}
+                                title="真人朗读"
+                                aria-label={`朗读 ${ex.word}`}
+                                className="glass-pill inline-flex h-7 w-7 items-center justify-center rounded-full text-[#0066d6]"
+                              >
+                                <Volume2 className="h-3.5 w-3.5" />
+                              </button>
+                              {isLongSent && (
+                                <button
+                                  type="button"
+                                  onClick={() => sendSentencesToListening([ex.word])}
+                                  title="将此句送去精听默写"
+                                  className="glass-pill-blue inline-flex h-7 items-center gap-1 rounded-full px-2 text-[10.5px] font-medium text-[#1759a8]"
+                                >
+                                  <Headphones className="h-3 w-3" /> 精听
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Tip Callout */}
               {sec.tip && (

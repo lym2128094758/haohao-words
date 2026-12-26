@@ -1,5 +1,8 @@
 // Comprehensive Multi-Exam English Study Guides & Knowledge Base
-// Covers: Scientific Memory, CET-4/6, Kaoyan, IELTS, TOEFL/GRE/Economist, Grammar & Spelling Pitfalls
+// Covers: Scientific Memory, CET-4/6, Kaoyan, IELTS, TOEFL/GRE/Economist, Grammar & Spelling Pitfalls,
+// plus 20 Complex Sentence Breakdown Templates & 32 Drillable High-Scoring Writing Frames.
+
+import { EXTRA_STUDY_GUIDES } from "./study-guides-extra";
 
 export interface GuideTable {
   headers: string[];
@@ -34,7 +37,7 @@ export interface GuideChapter {
   sections: GuideSection[];
 }
 
-export const STUDY_GUIDES: GuideChapter[] = [
+const BASE_STUDY_GUIDES: GuideChapter[] = [
   {
     id: "memory-science",
     title: "科学背词与记忆方法（全阶段通用）",
@@ -391,4 +394,9 @@ export const STUDY_GUIDES: GuideChapter[] = [
       },
     ],
   },
+];
+
+export const STUDY_GUIDES: GuideChapter[] = [
+  ...BASE_STUDY_GUIDES,
+  ...EXTRA_STUDY_GUIDES,
 ];

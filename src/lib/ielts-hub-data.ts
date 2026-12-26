@@ -1,8 +1,13 @@
 // IELTS All-in-One Hub Data:
 // 1. Official Academic & General 40-question Band Score Conversion Tables
 // 2. Listening 5-Dimension Error Diagnosis Checklist
-// 3. IELTS Writing Task 1 & Task 2 Prompt Bank + Local Heuristic Analyzer
-// 4. IELTS Speaking Part 1 / Part 2 / Part 3 Seasonal Cue Cards (with Band 6 vs Band 7.5 upgrades)
+// 3. IELTS Writing Task 1 & Task 2 Prompt Bank (24 full prompts) + Local Heuristic Analyzer
+// 4. IELTS Speaking Part 1 / Part 2 / Part 3 Seasonal Cue Cards (30 cards with Band 6 vs Band 7.5 upgrades)
+
+import {
+  EXTRA_IELTS_SPEAKING_TOPICS,
+  EXTRA_IELTS_WRITING_PROMPTS,
+} from "./ielts-expansion-data";
 
 export interface BandRange {
   min: number;
@@ -131,7 +136,7 @@ export interface IeltsWritingPrompt {
   outline: string[];
 }
 
-export const IELTS_WRITING_PROMPTS: IeltsWritingPrompt[] = [
+const BASE_IELTS_WRITING_PROMPTS: IeltsWritingPrompt[] = [
   {
     id: "t2_remote_work",
     task: "Task 2",
@@ -338,6 +343,11 @@ export const IELTS_WRITING_PROMPTS: IeltsWritingPrompt[] = [
   },
 ];
 
+export const IELTS_WRITING_PROMPTS: IeltsWritingPrompt[] = [
+  ...BASE_IELTS_WRITING_PROMPTS,
+  ...EXTRA_IELTS_WRITING_PROMPTS,
+];
+
 export const WRITING_REVIEW_TAGS = [
   "语法/拼写错误",
   "用词不当",
@@ -454,7 +464,7 @@ export interface IeltsSpeakingTopic {
   usefulCollocations: { phrase: string; meaning: string }[];
 }
 
-export const IELTS_SPEAKING_TOPICS: IeltsSpeakingTopic[] = [
+const BASE_IELTS_SPEAKING_TOPICS: IeltsSpeakingTopic[] = [
   {
     id: "sp_p2_quiet_place",
     part: "Part 2",
@@ -736,4 +746,9 @@ export const IELTS_SPEAKING_TOPICS: IeltsSpeakingTopic[] = [
       { phrase: "essential civic infrastructure", meaning: "不可或缺的市政基础设施" },
     ],
   },
+];
+
+export const IELTS_SPEAKING_TOPICS: IeltsSpeakingTopic[] = [
+  ...BASE_IELTS_SPEAKING_TOPICS,
+  ...EXTRA_IELTS_SPEAKING_TOPICS,
 ];

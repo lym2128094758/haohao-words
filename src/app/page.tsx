@@ -593,13 +593,13 @@ export default function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0066d6]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#0055b8]">
-                <BookMarked className="h-3 w-3" /> 6 大专题文档
+                <BookMarked className="h-3 w-3" /> 8 大专题文档
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-[#0066d6]" />
             </div>
             <p className="mt-2.5 text-sm font-semibold text-[#101113]">全科英语备考知识库</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              科学背词法、四六级、考研熟词僻义、雅思、托福 GRE 与拼写语音避坑
+              科学背词、四六级、考研、雅思、托福 GRE、20 大长难句与 32 句写作功能库
             </p>
           </Link>
 

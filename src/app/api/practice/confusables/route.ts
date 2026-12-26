@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser, readDb } from "@/lib/db";
 import { findConfusableWords, searchAllWords } from "@/lib/vocab-store";
+import { EXTRA_CONFUSABLE_GROUPS } from "@/lib/confusables-extra";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export interface ConfusableGroup {
   };
 }
 
-const CURATED_CONFUSABLE_GROUPS: ConfusableGroup[] = [
+const BASE_CONFUSABLE_GROUPS: ConfusableGroup[] = [
   {
     id: "adapt-adopt-adept",
     title: "adapt / adopt / adept",
@@ -299,6 +300,11 @@ const CURATED_CONFUSABLE_GROUPS: ConfusableGroup[] = [
       explanation: "表示「海拔高度」用 altitude。",
     },
   },
+];
+
+const CURATED_CONFUSABLE_GROUPS: ConfusableGroup[] = [
+  ...BASE_CONFUSABLE_GROUPS,
+  ...EXTRA_CONFUSABLE_GROUPS,
 ];
 
 export async function GET(req: NextRequest) {

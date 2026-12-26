@@ -138,12 +138,12 @@ async function main() {
   });
 
   // 6. Confusable Words Trainer API
-  await check("GET /api/practice/confusables returns >=18 curated groups", async () => {
+  await check("GET /api/practice/confusables returns >=60 curated groups", async () => {
     const res = await fetchStatus("/api/practice/confusables");
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     const count = json?.data?.curated_count || 0;
-    if (count < 18) throw new Error(`expected >=18 curated groups, got ${count}`);
+    if (count < 60) throw new Error(`expected >=60 curated groups, got ${count}`);
     return `${count} groups`;
   });
 
