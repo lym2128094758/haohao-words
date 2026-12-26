@@ -89,6 +89,7 @@ async function main() {
     ["GET", "/api/study-tools/wrong-sentences"],
     ["POST", "/api/study-tools/wrong-sentences/sync-vocab"],
     ["POST", "/api/personal-vocabularies/resolve-batch"],
+    ["GET", "/api/statistics/stubborn-words"],
   ];
 
   for (const [method, endpoint] of authGates) {

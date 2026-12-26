@@ -28,6 +28,16 @@ export async function POST(req: NextRequest) {
       : 30;
   const batchKey = typeof body.batch_key === "string" ? body.batch_key.trim() : "";
   const isErrorDraft = Boolean(body.is_error_draft);
+  const rawUserAnswer = typeof body.user_answer === "string" ? body.user_answer.trim() : "";
+  const cleanTypo =
+    !isCorrect &&
+    (practiceType === "dictation" || practiceType === "spelling") &&
+    rawUserAnswer &&
+    rawUserAnswer !== "（未作答）" &&
+    rawUserAnswer !== "（跳过）" &&
+    /^[a-zA-Z\s\-'.]{1,48}$/.test(rawUserAnswer)
+      ? rawUserAnswer
+      : "";
 
   let dirty = false;
 
@@ -40,6 +50,10 @@ export async function POST(req: NextRequest) {
         existing.wrong_count += 1;
         existing.practice_type = practiceType;
         existing.last_wrong_at = new Date().toISOString();
+        if (cleanTypo && cleanTypo.toLowerCase() !== wordObj.word.toLowerCase()) {
+          const prev = Array.isArray(existing.recent_typos) ? existing.recent_typos : [];
+          existing.recent_typos = [cleanTypo, ...prev.filter((t) => t !== cleanTypo)].slice(0, 5);
+        }
       } else {
         db.wrongWords.push({
           id: `ww_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
@@ -52,6 +66,9 @@ export async function POST(req: NextRequest) {
           practice_type: practiceType,
           wrong_count: 1,
           last_wrong_at: new Date().toISOString(),
+          ...(cleanTypo && cleanTypo.toLowerCase() !== wordObj.word.toLowerCase()
+            ? { recent_typos: [cleanTypo] }
+            : {}),
         });
       }
       dirty = true;

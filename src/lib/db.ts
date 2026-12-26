@@ -77,6 +77,7 @@ export interface WrongWordRecord {
   practice_type: string;
   wrong_count: number;
   last_wrong_at: string;
+  recent_typos?: string[];
 }
 
 export interface WrongSentenceRecord {

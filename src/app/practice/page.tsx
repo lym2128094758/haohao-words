@@ -25,7 +25,7 @@ import {
   VolumeX,
   XCircle,
 } from "lucide-react";
-import { ieltsAiApi, personalVocabApi, practiceApi, studyToolsApi, vocabApi } from "@/lib/api-client";
+import { ieltsAiApi, personalVocabApi, practiceApi, statisticsApi, studyToolsApi, vocabApi } from "@/lib/api-client";
 import {
   getSpeechPrefs,
   preloadWordAudio,
@@ -64,6 +64,8 @@ import { formatZhDateTime } from "@/lib/format";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 import { PracticeRhythmPopover } from "@/components/PracticeRhythmPopover";
+import { StubbornWordsDiagnosisCard } from "@/components/StubbornWordsDiagnosisCard";
+import { recordLocalSpellingMistake } from "@/lib/spelling-pathology";
 import type { WrongSentenceItem } from "@/components/PracticeWrongSentencesPanel";
 import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
 import {
@@ -217,6 +219,7 @@ function PracticeInner() {
   const [history, setHistory] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [activeDraft, setActiveDraft] = useState<ErrorPracticeDraft | null>(null);
+  const [stubbornDiagnosis, setStubbornDiagnosis] = useState<any>(null);
 
   // Selection state
   const [sourceKind, setSourceKind] = useState<SourceKind>(
@@ -624,6 +627,10 @@ function PracticeInner() {
       .catch(() => {});
     practiceApi.getHistory().then((r) => setHistory(r.data || [])).catch(() => {});
     practiceApi.getStatistics().then((r) => setSummary(r.data)).catch(() => {});
+    statisticsApi
+      .getStubbornWords()
+      .then((r) => setStubbornDiagnosis(r.data || null))
+      .catch(() => {});
     studyToolsApi
       .getWrongDraft()
       .then((r) => setActiveDraft(r.data || null))
@@ -1290,6 +1297,17 @@ function PracticeInner() {
 
       recordLocalStudyIncrement(mode === "sentence" ? "sentence" : "word", 1);
 
+      if (!ok && mode !== "sentence") {
+        recordLocalSpellingMistake({
+          word_id: current.id,
+          word: current.word,
+          phonetic: current.phonetic || "",
+          meaning: current.meaning || "",
+          vocabulary_id: activeChapterMeta?.vocabId || selectedVocab,
+          typed: userAnswer,
+        });
+      }
+
       if (!ok && mode === "sentence" && current.example) {
         recordWrongSentence(current, sentenceSubMode === "label" ? [...labelAttributions] : []);
       } else if (!ok && current.id < 900000 && user) {
@@ -1335,6 +1353,7 @@ function PracticeInner() {
       labelAttributions,
       mode,
       recordWrongSentence,
+      selectedVocab,
       sentenceSubMode,
       sessionId,
       stopAudioLoop,
@@ -2075,6 +2094,30 @@ function PracticeInner() {
                 放弃草稿
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Top Stubborn Words & Spelling Pathology Quick 5-Min Drill */}
+        {!sessionId && (
+          <div className="mt-5">
+            <StubbornWordsDiagnosisCard
+              compact
+              serverDiagnosis={stubbornDiagnosis}
+              onLaunchWords={(picked) => {
+                launchSessionWithWords({
+                  list: picked.map((w, idx) => ({
+                    id: w.word_id > 0 ? w.word_id : 955000 + idx,
+                    word: w.word,
+                    phonetic: w.phonetic,
+                    meaning: w.meaning,
+                    vocabulary_id: w.vocabulary_id,
+                  })),
+                  vocabTag: "__stubborn__",
+                  label: `5 分钟顽固错词消灭专练（Top ${picked.length} 词）`,
+                  overrideMode: "dictation",
+                });
+              }}
+            />
           </div>
         )}
 

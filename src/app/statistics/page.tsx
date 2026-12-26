@@ -20,6 +20,7 @@ import {
 import { useRouter } from "next/navigation";
 import { flashcardsApi, statisticsApi, studyToolsApi } from "@/lib/api-client";
 import { DailyGoalRingCard } from "@/components/DailyGoalRingCard";
+import { StubbornWordsDiagnosisCard } from "@/components/StubbornWordsDiagnosisCard";
 import { useToast } from "@/components/ToastProvider";
 
 type RangePreset = "7d" | "14d" | "30d" | "90d" | "custom";
@@ -36,6 +37,7 @@ export default function StatisticsPage() {
   const [daily, setDaily] = useState<any[]>([]);
   const [rangeSummary, setRangeSummary] = useState<any>(null);
   const [fsrsStats, setFsrsStats] = useState<any>(null);
+  const [stubbornDiagnosis, setStubbornDiagnosis] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [rangeLoading, setRangeLoading] = useState(false);
   const [launchingWeekly, setLaunchingWeekly] = useState(false);
@@ -97,12 +99,14 @@ export default function StatisticsPage() {
       statisticsApi.getOverview(),
       statisticsApi.getDaily({ start_date: formatDateOffset(89), end_date: formatDateOffset(0) }),
       flashcardsApi.getStats().catch(() => ({ data: null })),
+      statisticsApi.getStubbornWords().catch(() => ({ data: null })),
     ])
-      .then(([oRes, dRes, fRes]) => {
+      .then(([oRes, dRes, fRes, sRes]) => {
         setOverview(oRes.data);
         setDaily(dRes.data || []);
         setRangeSummary(dRes.summary || null);
         setFsrsStats(fRes.data || null);
+        setStubbornDiagnosis(sRes.data || null);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -199,6 +203,9 @@ export default function StatisticsPage() {
           </div>
         </section>
       )}
+
+      {/* Top 10 Stubborn Words & Spelling Error Pathology Diagnosis */}
+      <StubbornWordsDiagnosisCard serverDiagnosis={stubbornDiagnosis} />
 
       {/* KPI Cards */}
       {overview && (

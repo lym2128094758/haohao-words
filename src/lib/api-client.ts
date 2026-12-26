@@ -565,6 +565,10 @@ export const practiceApi = {
 
 export const statisticsApi = {
   getOverview: () => apiRequest<{ success: boolean; data: any }>("/statistics/overview"),
+  getStubbornWords: () =>
+    apiRequest<{ success: boolean; data: any }>("/statistics/stubborn-words", {
+      cache: "no-store",
+    }),
   getDaily: (params?: { start_date?: string; end_date?: string }) => {
     const sp = new URLSearchParams();
     if (params?.start_date) sp.set("start_date", params.start_date);

@@ -37,6 +37,22 @@ new Function("exports", "require", "module", sentenceTranspiled)(
   sentenceMod
 );
 
+const pathologyTsPath = path.resolve(process.cwd(), "src/lib/spelling-pathology.ts");
+const pathologySrc = fs.readFileSync(pathologyTsPath, "utf8");
+const pathologyTranspiled = ts.transpileModule(pathologySrc, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2020,
+  },
+}).outputText;
+const pathologyMod = { exports: {} };
+new Function("exports", "require", "module", pathologyTranspiled)(
+  pathologyMod.exports,
+  require,
+  pathologyMod
+);
+const { classifySpellingMistake, buildExpectedLetterDiff } = pathologyMod.exports;
+
 const {
   gradeDictationAnswer,
   advanceErrorPracticeDraft,
@@ -218,8 +234,21 @@ assertEq(
   [true, "Full-time students receive a 50% discount on annual passes."]
 );
 
+console.log("\n=== Spelling Pathology Classifier & Diff Verification Cases ===");
+assertEq("double_letter: accommodate vs accomodate", classifySpellingMistake("accommodate", "accomodate"), "double_letter");
+assertEq("suffix_trap: accessible vs accessable", classifySpellingMistake("accessible", "accessable"), "suffix_trap");
+assertEq("transposition: receive vs recieve", classifySpellingMistake("receive", "recieve"), "transposition");
+assertEq("vowel_confusion: separate vs seperate", classifySpellingMistake("separate", "seperate"), "vowel_confusion");
+assertEq("silent_omission: environment vs enviroment", classifySpellingMistake("environment", "enviroment"), "silent_omission");
+const diffAcc = buildExpectedLetterDiff("accommodate", "accomodate");
+assertEq(
+  "letter diff pinpoints exact missing 'm' in accommodate",
+  diffAcc.filter((t) => t.kind === "missing").map((t) => t.char),
+  ["m"]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 43 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 49 VERIFICATION ASSERTIONS PASSED!");
