@@ -191,6 +191,27 @@ async function main() {
     return `overlap=${m.overlap_count} (${m.overlap_pct}%), delta=${m.delta_count} (${m.delta_pct}%), saves ${m.days_saved}d`;
   });
 
+  // 7c. Article Reader Exam-Tier Highlighting & Sentence Splitting
+  await check("POST /api/words/extract returns exam_tier tags, tier_counts & sentences", async () => {
+    const sample =
+      "In an era of relentless algorithmic acceleration, institutional resilience depends on adaptive curiosity. Analysts diagnose stagnation as cognitive inertia and bureaucratic complacency.";
+    const res = await fetchStatus("/api/words/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: sample, min_coca_rank: 1000 }),
+    });
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const d = json?.data;
+    if (!d?.tier_counts || !Array.isArray(d.sentences) || d.sentences.length < 2) {
+      throw new Error(`missing tier_counts or sentences: ${JSON.stringify(d?.tier_counts)}`);
+    }
+    if (!d.extracted_words?.length || !d.extracted_words[0].exam_tier) {
+      throw new Error("extracted words missing exam_tier");
+    }
+    return `${d.extracted_count} words across ${d.sentences.length} sentences (${JSON.stringify(d.tier_counts)})`;
+  });
+
   // 8. Neural TTS Synthesis + Disk Cache HIT Verification
   await check("GET /api/tts returns real audio/mpeg MP3 & 2nd call hits disk cache", async () => {
     const url = "/api/tts?text=The%20government%20has%20announced%20a%20new%20policy.&accent=en-GB";

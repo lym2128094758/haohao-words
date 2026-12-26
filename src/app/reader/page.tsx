@@ -3,11 +3,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlignLeft,
+  BookOpen,
   CheckSquare,
   Download,
   FileText,
   FolderPlus,
   Headphones,
+  Languages,
+  ListOrdered,
   Loader2,
   PenTool,
   Printer,
@@ -16,7 +20,7 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
-import { personalVocabApi, studyToolsApi, vocabApi } from "@/lib/api-client";
+import { personalVocabApi, vocabApi } from "@/lib/api-client";
 import { speakWord } from "@/lib/speech";
 import { formatWordMeaning } from "@/lib/format";
 import {
@@ -28,41 +32,68 @@ import { useToast } from "@/components/ToastProvider";
 import { useApp } from "@/components/AppShell";
 import { GlassSelect } from "@/components/GlassSelect";
 import { PanelTab, QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
-import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
+import { AudioWalkmanPlayer, WalkmanWord } from "@/components/AudioWalkmanPlayer";
 import { READER_HANDOFF_KEY, saveCustomArticleHistory } from "@/lib/daily-goal";
+import {
+  READER_CATEGORIES,
+  READER_PASSAGES,
+  ReaderCategoryId,
+  ReaderPassage,
+} from "@/lib/reader-passages";
 
-const SAMPLE_PASSAGES: { id: string; label: string; text: string }[] = [
+type ExamTierId = "cet4" | "cet6" | "ielts" | "gre";
+
+const TIER_META: Record<
+  ExamTierId,
   {
-    id: "economist",
-    label: "经济学人 · 科技韧性",
-    text: `In an era of relentless algorithmic acceleration, institutional resilience depends less on rigid blueprints and more on adaptive curiosity. Analysts often diagnose stagnation as a purely technical bottleneck, yet historical precedents suggest that cognitive inertia and bureaucratic complacency are far more insidious culprits. Organizations that cultivate candid dissent tend to navigate ambiguity with remarkable agility, turning volatile disruptions into catalysts for enduring innovation.`,
+    label: string;
+    short: string;
+    chip: string;
+    activeChip: string;
+    highlight: string;
+    activeHighlight: string;
+    badge: string;
+  }
+> = {
+  cet4: {
+    label: "四级核心",
+    short: "四级",
+    chip: "bg-emerald-500/12 text-emerald-800 border-emerald-500/25",
+    activeChip: "bg-emerald-600 text-white border-emerald-600",
+    highlight: "bg-emerald-500/14 text-emerald-900 hover:bg-emerald-500/25",
+    activeHighlight: "bg-emerald-600 text-white shadow-xs",
+    badge: "bg-emerald-500/14 text-emerald-800",
   },
-  {
-    id: "kaoyan",
-    label: "考研真题风格 · 学术阅读",
-    text: `Critics contend that the proliferation of standardized metrics has inadvertently eroded intellectual autonomy across contemporary universities. When scholarly prestige is reduced to quantifiable citations, researchers face subtle incentives to abandon speculative inquiry in favor of incremental consensus. Nevertheless, empirical studies demonstrate that serendipity and interdisciplinary collaboration remain indispensable drivers of paradigm shifts.`,
+  cet6: {
+    label: "六级 / 考研",
+    short: "六级/考研",
+    chip: "bg-[#0066d6]/10 text-[#0055b8] border-[#0066d6]/25",
+    activeChip: "bg-[#0066d6] text-white border-[#0066d6]",
+    highlight: "bg-[#0066d6]/12 text-[#0055b8] hover:bg-[#0066d6]/22",
+    activeHighlight: "bg-[#0066d6] text-white shadow-xs",
+    badge: "bg-[#0066d6]/12 text-[#0055b8]",
   },
-  {
-    id: "ai_paper",
-    label: "AI 论文摘要 · 推理与幻觉",
-    text: `Large language models exhibit emergent capabilities in multi-step reasoning, yet their tendency to fabricate plausible falsehoods undermines reliability in high-stakes domains. To mitigate hallucination without sacrificing fluency, we introduce a lightweight verification scaffold that decouples retrieval grounding from generative synthesis. Comprehensive evaluations confirm substantial gains in factual fidelity and calibration across diverse benchmarks.`,
+  ielts: {
+    label: "雅思 / 托福",
+    short: "雅思/托福",
+    chip: "bg-violet-500/12 text-violet-800 border-violet-500/25",
+    activeChip: "bg-violet-600 text-white border-violet-600",
+    highlight: "bg-violet-500/14 text-violet-900 hover:bg-violet-500/25",
+    activeHighlight: "bg-violet-600 text-white shadow-xs",
+    badge: "bg-violet-500/14 text-violet-800",
   },
-  {
-    id: "ielts_marine",
-    label: "雅思阅读 · 海洋生态修复",
-    text: `Coastal seagrass meadows sequester carbon far more rapidly than terrestrial forests while shielding vulnerable shorelines from storm erosion. However, sediment runoff and unregulated coastal dredging have decimated these underwater habitats across temperate latitudes. Coordinated conservation policies that reconcile local fisheries with strict water-quality thresholds are now yielding encouraging ecological recovery.`,
+  gre: {
+    label: "GRE / 专八高阶",
+    short: "GRE高阶",
+    chip: "bg-rose-500/12 text-rose-800 border-rose-500/25",
+    activeChip: "bg-rose-600 text-white border-rose-600",
+    highlight: "bg-rose-500/14 text-rose-900 hover:bg-rose-500/25",
+    activeHighlight: "bg-rose-600 text-white shadow-xs",
+    badge: "bg-rose-500/14 text-rose-800",
   },
-  {
-    id: "nature_neuro",
-    label: "Nature 科普 · 成人神经可塑性",
-    text: `For decades, neuroscientists assumed that cortical architecture became largely immutable after adolescence. Longitudinal neuroimaging has overturned that orthodoxy, demonstrating that deliberate acquisition of complex motor or linguistic skills continues to remodel synaptic pathways well into late adulthood. Consistent cognitive challenge therefore acts as a pragmatic buffer against age-related decline.`,
-  },
-  {
-    id: "hbr_strategy",
-    label: "商业评论 · 供应链与韧性",
-    text: `Hyper-optimized global supply chains delivered unprecedented cost savings during tranquil decades, yet single-source dependencies left entire industries exposed to abrupt geopolitical or climatic shocks. Forward-looking executives are recalibrating procurement footprints by diversifying regional suppliers, maintaining strategic inventory buffers, and embedding real-time telemetry across logistics hubs.`,
-  },
-];
+};
+
+const ALL_TIERS: ExamTierId[] = ["cet4", "cet6", "ielts", "gre"];
 
 const DIFFICULTY_LEVELS = [
   { value: "0", label: "全部词汇（仅过滤基础虚词）" },
@@ -77,16 +108,29 @@ export default function ArticleReaderPage() {
   const router = useRouter();
   const { user } = useApp();
 
-  const [text, setText] = useState(SAMPLE_PASSAGES[0].text);
-  const [minRank, setMinRank] = useState("2000");
+  const [selectedCategory, setSelectedCategory] = useState<"all" | ReaderCategoryId>("all");
+  const [activePassageId, setActivePassageId] = useState<string | null>(READER_PASSAGES[0].id);
+  const [text, setText] = useState(READER_PASSAGES[0].text);
+  const [minRank, setMinRank] = useState("1000");
   const [excludeMastered, setExcludeMastered] = useState(true);
   const [loading, setLoading] = useState(false);
+
+  const [viewMode, setViewMode] = useState<"article" | "sentences">("article");
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [enabledTiers, setEnabledTiers] = useState<Set<ExamTierId>>(new Set(ALL_TIERS));
 
   const [result, setResult] = useState<{
     total_tokens: number;
     extracted_count: number;
+    tier_counts?: Record<ExamTierId, number>;
     extracted_words: any[];
-    segments: { text: string; lemma?: string }[];
+    segments: { text: string; lemma?: string; exam_tier?: ExamTierId }[];
+    sentences?: {
+      id: number;
+      text: string;
+      hard_word_count: number;
+      segments: { text: string; lemma?: string; exam_tier?: ExamTierId }[];
+    }[];
   } | null>(null);
 
   const [selectedLemmas, setSelectedLemmas] = useState<Set<string>>(new Set());
@@ -97,7 +141,20 @@ export default function ArticleReaderPage() {
 
   const [panelWord, setPanelWord] = useState<QuickCardWord | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab | undefined>(undefined);
-  const [walkmanOpen, setWalkmanOpen] = useState(false);
+  const [walkmanMode, setWalkmanMode] = useState<"closed" | "words" | "sentences">("closed");
+
+  const activePassage: ReaderPassage | null = useMemo(
+    () => READER_PASSAGES.find((p) => p.id === activePassageId) || null,
+    [activePassageId]
+  );
+
+  const visiblePassages = useMemo(
+    () =>
+      selectedCategory === "all"
+        ? READER_PASSAGES
+        : READER_PASSAGES.filter((p) => p.category === selectedCategory),
+    [selectedCategory]
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -111,10 +168,10 @@ export default function ArticleReaderPage() {
       .catch(() => {});
   }, [user]);
 
-  const runExtract = async (overrideText?: string) => {
+  const runExtract = async (overrideText?: string, overrideMinRank?: string) => {
     const src = (overrideText ?? text).trim();
     if (!src) {
-      toast.error("请先粘贴一段英文文章或真题阅读");
+      toast.error("请先选择一篇精读文章或粘贴英文原文");
       return;
     }
     setLoading(true);
@@ -122,7 +179,7 @@ export default function ArticleReaderPage() {
       const res = await vocabApi.extractArticleWords({
         text: src,
         exclude_mastered: excludeMastered,
-        min_coca_rank: Number(minRank),
+        min_coca_rank: Number(overrideMinRank ?? minRank),
       });
       setResult(res.data);
       const allLemmas = new Set<string>(
@@ -137,11 +194,17 @@ export default function ArticleReaderPage() {
     }
   };
 
-  // Auto-analyze default sample on mount for instant "wow" experience
   useEffect(() => {
-    runExtract(SAMPLE_PASSAGES[0].text);
+    runExtract(READER_PASSAGES[0].text, "1000");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const selectCuratedPassage = (p: ReaderPassage) => {
+    setActivePassageId(p.id);
+    setText(p.text);
+    setShowTranslation(false);
+    runExtract(p.text);
+  };
 
   const wordByLemma = useMemo(() => {
     const m = new Map<string, any>();
@@ -151,11 +214,25 @@ export default function ArticleReaderPage() {
     return m;
   }, [result]);
 
+  const filteredExtractedWords = useMemo(() => {
+    return (result?.extracted_words || []).filter((w) => {
+      const tier = (w.exam_tier || "cet6") as ExamTierId;
+      return enabledTiers.has(tier);
+    });
+  }, [result, enabledTiers]);
+
   const selectedWordList = useMemo(() => {
-    return (result?.extracted_words || []).filter((w) =>
-      selectedLemmas.has(w.word.toLowerCase())
-    );
-  }, [result, selectedLemmas]);
+    return filteredExtractedWords.filter((w) => selectedLemmas.has(w.word.toLowerCase()));
+  }, [filteredExtractedWords, selectedLemmas]);
+
+  const toggleTier = (tier: ExamTierId) => {
+    setEnabledTiers((prev) => {
+      const next = new Set(prev);
+      if (next.has(tier) && next.size > 1) next.delete(tier);
+      else next.add(tier);
+      return next;
+    });
+  };
 
   const toggleLemma = (lemma: string) => {
     setSelectedLemmas((prev) => {
@@ -164,6 +241,22 @@ export default function ArticleReaderPage() {
       else next.add(lemma);
       return next;
     });
+  };
+
+  const sendTextToSentenceListening = (rawEnglish: string) => {
+    const clean = rawEnglish.trim();
+    if (!clean) return;
+    const estCount = clean
+      .split(/(?<=[.!?])\s+|\r?\n+/)
+      .filter((s) => s.trim().split(/\s+/).length >= 3).length;
+    saveCustomArticleHistory(clean, Math.max(1, estCount));
+    try {
+      sessionStorage.setItem(
+        READER_HANDOFF_KEY,
+        JSON.stringify({ text: clean, savedAt: Date.now() })
+      );
+    } catch {}
+    router.push("/practice?mode=sentence&source=custom");
   };
 
   const handleBatchImportToPersonal = async () => {
@@ -187,12 +280,20 @@ export default function ArticleReaderPage() {
         vocabId = created.data.id;
         setTargetVocabId(vocabId);
       }
-      const importLines = selectedWordList
-        .map((w) => `${w.word},${w.phonetic || ""},${(w.meaning || "").replace(/,/g, "；")}`)
-        .join("\n");
-      const res = await personalVocabApi.importText(vocabId, importLines);
+      const res = await personalVocabApi.importStructured(
+        vocabId,
+        selectedWordList.map((w) => ({
+          word: w.word,
+          phonetic: w.phonetic || "",
+          meaning: w.meaning || "",
+          example: w.example || "",
+        })),
+        true
+      );
       toast.success(
-        `已成功导入 ${res.data?.imported ?? selectedWordList.length} 个生词到自建词库！`
+        res.data.skipped_duplicates > 0
+          ? `已导入 ${res.data.imported} 词（自动跳过 ${res.data.skipped_duplicates} 个已存在词）`
+          : `已成功导入 ${res.data.imported} 个生词到自建词库！`
       );
     } catch {
       toast.error("导入失败，请稍后重试");
@@ -201,33 +302,32 @@ export default function ArticleReaderPage() {
     }
   };
 
-  const handleStartDictation = async () => {
+  // Zero-login guest-ready handoff straight into /practice!
+  const handleStartDictation = () => {
     if (!selectedWordList.length) {
       toast.error("请至少勾选 1 个生词");
       return;
     }
-    if (!user) {
-      toast.info("请先登录后发起自定义生词专项听写");
-      router.push("/login?next=/reader");
-      return;
-    }
     try {
-      await studyToolsApi.saveWrongDraft({
-        words: selectedWordList.map((w) => ({
-          id: w.word_id,
-          word: w.word,
-          phonetic: w.phonetic,
-          meaning: w.meaning,
-          vocabulary_id: w.vocabulary_id,
-        })),
-        mode: "dictation",
-        current_index: 0,
-        progress_num: 0,
-      });
-      router.push("/practice?source=wrong_draft");
-    } catch {
-      toast.error("创建专项听写失败");
-    }
+      sessionStorage.setItem(
+        "haohao_practice_custom_words_handoff",
+        JSON.stringify({
+          label: activePassage
+            ? `外刊精读听写 · ${activePassage.titleCn}（${selectedWordList.length} 词）`
+            : `外刊精读提取生词听写（${selectedWordList.length} 词）`,
+          words: selectedWordList.map((w) => ({
+            id: w.word_id,
+            word: w.word,
+            phonetic: w.phonetic || "",
+            meaning: w.meaning || "",
+            example: w.example || "",
+            example_cn: w.example_cn || "",
+            vocabulary_id: w.vocabulary_id || "",
+          })),
+        })
+      );
+    } catch {}
+    router.push("/practice?source=handoff");
   };
 
   const openInspector = (w: any, tab: PanelTab) => {
@@ -246,41 +346,93 @@ export default function ArticleReaderPage() {
     });
   };
 
+  const walkmanItems: WalkmanWord[] = useMemo(() => {
+    if (walkmanMode === "sentences") {
+      return (result?.sentences || []).map((s) => ({
+        id: s.id,
+        word: s.text,
+        meaning: activePassage ? `${activePassage.titleCn} · 第 ${s.id} 句` : `精读第 ${s.id} 句`,
+      }));
+    }
+    return selectedWordList;
+  }, [walkmanMode, result, selectedWordList, activePassage]);
+
+  const tierCounts = result?.tier_counts || { cet4: 0, cet6: 0, ielts: 0, gre: 0 };
+
   return (
     <main className="mx-auto w-full space-y-6 px-4 pb-24 pt-6 sm:px-6 lg:px-8 2xl:px-10">
-      {/* Header & Paste Box */}
-      <section className="glass-panel rounded-[30px] p-6 sm:p-7">
+      {/* Header + 18-Article Categorized Curated Library + Custom Paste Box */}
+      <section className="glass-panel rounded-[30px] p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#101113]">
-              <FileText className="h-5 w-5 text-[#0066d6]" /> 外刊 / 真题文章一键提取生词
+              <FileText className="h-5 w-5 text-[#0066d6]" /> 外刊与真题分级精读工作台
             </h1>
-            <p className="mt-1 text-xs text-[#696a6d]">
-              粘贴任意英文文章、考研/雅思阅读或论文摘要，自动按 COCA 词频与你的已掌握词表标出高价值生词，支持点词看词源、连播磨耳朵、导出 A4 默写纸与一键开听写。
+            <p className="mt-1 text-xs leading-relaxed text-[#696a6d]">
+              内置 <strong>18 篇多段双语外刊/真题精读文章</strong>（经济学人、Nature、雅思、考研、HBR、AI 论文），支持粘贴任意英文原文，按
+              <strong> 四级 / 六级考研 / 雅思托福 / GRE </strong>
+              四色分级着色，支持逐句真人朗读、整篇随身听与一键送入精听。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {SAMPLE_PASSAGES.map((sp) => (
+            {READER_CATEGORIES.map((cat) => (
               <button
-                key={sp.id}
+                key={cat.id}
                 type="button"
-                onClick={() => {
-                  setText(sp.text);
-                  runExtract(sp.text);
-                }}
-                className="glass-pill rounded-full px-3 py-1 text-[11px] font-medium text-[#52525b] hover:text-[#101113]"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                  selectedCategory === cat.id
+                    ? "glass-btn-dark text-white"
+                    : "glass-pill text-[#52525b]"
+                }`}
               >
-                示例：{sp.label}
+                {cat.label}
               </button>
             ))}
           </div>
         </div>
 
+        {/* Categorized 18-Passage Selector Strip */}
+        <div className="mt-4 grid max-h-44 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+          {visiblePassages.map((p) => {
+            const active = activePassageId === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectCuratedPassage(p)}
+                className={`rounded-2xl border p-3 text-left transition ${
+                  active
+                    ? "border-[#0066d6] bg-[#0066d6]/[0.08] shadow-xs"
+                    : "border-black/[0.06] bg-white/60 hover:bg-white/90"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                  <span className="rounded-full bg-black/[0.06] px-2 py-0.5 font-medium text-[#52525b]">
+                    {p.categoryLabel}
+                  </span>
+                  <span className="font-mono text-[#696a6d]">{p.level}</span>
+                </div>
+                <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-[#101113]">
+                  {p.titleCn}
+                </p>
+                <p className="mt-0.5 line-clamp-1 font-en-display text-[11px] text-[#696a6d]">
+                  {p.title}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Editable / Paste Custom Article Box */}
         <textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setActivePassageId(null);
+          }}
           rows={5}
-          placeholder="在此粘贴任意英文段落（最多 16,000 字符）…"
+          placeholder="可直接点击上方 18 篇精读文章，或在此粘贴任意英文原文（最多 16,000 字符）…"
           className="glass-input mt-4 w-full rounded-2xl p-4 font-en-display text-sm leading-relaxed outline-none"
         />
 
@@ -291,7 +443,10 @@ export default function ArticleReaderPage() {
                 ariaLabel="词汇难度过滤门槛"
                 variant="default"
                 value={minRank}
-                onChange={(v) => setMinRank(v)}
+                onChange={(v) => {
+                  setMinRank(v);
+                  runExtract(text, v);
+                }}
                 options={DIFFICULTY_LEVELS}
               />
             </div>
@@ -307,24 +462,19 @@ export default function ArticleReaderPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {result?.sentences && result.sentences.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setWalkmanMode("sentences")}
+                className="glass-pill inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#101113]"
+              >
+                <Headphones className="h-4 w-4 text-emerald-600" /> 整篇句子磨耳朵
+              </button>
+            )}
             <button
               type="button"
               disabled={!text.trim()}
-              onClick={() => {
-                const clean = text.trim();
-                if (!clean) return;
-                const estCount = clean
-                  .split(/(?<=[.!?])\s+|\r?\n+/)
-                  .filter((s) => s.trim().split(/\s+/).length >= 3).length;
-                saveCustomArticleHistory(clean, Math.max(1, estCount));
-                try {
-                  sessionStorage.setItem(
-                    READER_HANDOFF_KEY,
-                    JSON.stringify({ text: clean, savedAt: Date.now() })
-                  );
-                } catch {}
-                router.push("/practice?mode=sentence&source=custom");
-              }}
+              onClick={() => sendTextToSentenceListening(text)}
               className="glass-pill-blue inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-medium text-[#1759a8] disabled:opacity-45"
             >
               <Headphones className="h-4 w-4" /> 送去逐句精听
@@ -336,58 +486,204 @@ export default function ArticleReaderPage() {
               className="glass-btn-dark inline-flex h-10 items-center gap-2 rounded-full px-6 text-xs font-medium text-white disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              智能提取本篇生词
+              分级着色与提取
             </button>
           </div>
         </div>
       </section>
 
-      {/* Dual-Pane Annotated Reader + Extracted Vocabulary Action List */}
+      {/* Dual-Pane Graded Reader + Extracted Vocabulary Action List */}
       {result && (
-        <section className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
-          {/* Left: Highlighted Interactive Article */}
-          <div className="glass-panel rounded-[28px] p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] pb-3">
+        <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+          {/* Left: 4-Tier Color-Coded Interactive Reader & Sentence Breakdown */}
+          <div className="glass-panel rounded-[28px] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] pb-3.5">
               <div>
-                <h2 className="text-sm font-semibold text-[#101113]">交互式精读高亮原文</h2>
+                <h2 className="text-sm font-semibold text-[#101113]">
+                  {activePassage ? activePassage.titleCn : "交互式分级着色精读"}
+                </h2>
                 <p className="text-[11px] text-[#696a6d]">
-                  全文 {result.total_tokens} 词 · 筛出{" "}
-                  <strong className="text-[#0066d6]">{result.extracted_count}</strong> 个高价值生词（点击任意高亮词发音并查看释义/词源）
+                  全文 {result.total_tokens} 词 · 共 {result.sentences?.length || 0} 句 · 筛出{" "}
+                  <strong className="text-[#0066d6]">{result.extracted_count}</strong> 个分级生词
                 </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("article")}
+                  className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-medium transition ${
+                    viewMode === "article" ? "glass-btn-dark text-white" : "glass-pill text-[#52525b]"
+                  }`}
+                >
+                  <AlignLeft className="h-3.5 w-3.5" /> 全文着色
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("sentences")}
+                  className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-medium transition ${
+                    viewMode === "sentences" ? "glass-btn-dark text-white" : "glass-pill text-[#52525b]"
+                  }`}
+                >
+                  <ListOrdered className="h-3.5 w-3.5" /> 逐句精听 ({result.sentences?.length || 0})
+                </button>
+                {activePassage && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTranslation((v) => !v)}
+                    className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-medium transition ${
+                      showTranslation
+                        ? "bg-amber-500/18 text-amber-900"
+                        : "glass-pill text-[#52525b]"
+                    }`}
+                  >
+                    <Languages className="h-3.5 w-3.5" /> {showTranslation ? "隐藏译文" : "参考译文"}
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="mt-4 whitespace-pre-wrap font-en-display text-[16px] leading-[1.95] text-[#1d1d1f]">
-              {result.segments.map((seg, idx) => {
-                if (!seg.lemma) return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
-                const isActive = activeLemma === seg.lemma;
-                const wObj = wordByLemma.get(seg.lemma);
+            {/* Interactive 4-Tier Exam Color Legend & Filter Pills */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[#8e8e93]">分级着色过滤：</span>
+              {ALL_TIERS.map((tier) => {
+                const meta = TIER_META[tier];
+                const enabled = enabledTiers.has(tier);
                 return (
                   <button
-                    key={idx}
+                    key={tier}
                     type="button"
-                    onClick={() => {
-                      setActiveLemma(seg.lemma!);
-                      if (wObj) speakWord(wObj.word);
-                    }}
-                    title={wObj ? `${wObj.word} ${wObj.phonetic}：${wObj.meaning}` : seg.text}
-                    className={`inline rounded-md px-1 py-0.5 font-semibold transition ${
-                      isActive
-                        ? "bg-[#0066d6] text-white shadow-xs"
-                        : "bg-[#0066d6]/12 text-[#0055b8] hover:bg-[#0066d6]/22"
+                    onClick={() => toggleTier(tier)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                      enabled ? meta.activeChip : "border-black/[0.08] bg-black/[0.03] text-[#a1a1aa]"
                     }`}
                   >
-                    {seg.text}
+                    <span>{meta.short}</span>
+                    <span className="font-mono text-[10px] opacity-90">{tierCounts[tier] || 0}</span>
                   </button>
                 );
               })}
             </div>
+
+            {/* Mode A: Flowing Color-Coded Article View */}
+            {viewMode === "article" ? (
+              <div className="mt-4 space-y-4">
+                <div className="whitespace-pre-wrap font-en-display text-[16px] leading-[1.95] text-[#1d1d1f]">
+                  {result.segments.map((seg, idx) => {
+                    if (!seg.lemma) return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+                    const tier = (seg.exam_tier || "cet6") as ExamTierId;
+                    if (!enabledTiers.has(tier)) {
+                      return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+                    }
+                    const meta = TIER_META[tier];
+                    const isActive = activeLemma === seg.lemma;
+                    const wObj = wordByLemma.get(seg.lemma);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setActiveLemma(seg.lemma!);
+                          if (wObj) speakWord(wObj.word);
+                        }}
+                        title={
+                          wObj
+                            ? `[${meta.short}] ${wObj.word} ${wObj.phonetic}：${wObj.meaning}`
+                            : seg.text
+                        }
+                        className={`inline rounded-md px-1 py-0.5 font-semibold transition ${
+                          isActive ? meta.activeHighlight : meta.highlight
+                        }`}
+                      >
+                        {seg.text}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {showTranslation && activePassage && (
+                  <div className="glass-subcard space-y-2.5 rounded-2xl p-4 text-xs leading-relaxed text-[#3f3f46]">
+                    <p className="flex items-center gap-1.5 font-semibold text-[#101113]">
+                      <BookOpen className="h-3.5 w-3.5 text-amber-700" /> 参考中文译文与考点提炼
+                    </p>
+                    <p className="whitespace-pre-wrap">{activePassage.translation}</p>
+                    <p className="border-t border-black/[0.06] pt-2 text-[11px] font-medium text-[#0055b8]">
+                      {activePassage.takeaway}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Mode B: Sentence-by-Sentence Interactive Listening & Breakdown */
+              <div className="mt-4 max-h-[560px] space-y-2.5 overflow-y-auto pr-1">
+                {(result.sentences || []).map((sent) => (
+                  <div key={sent.id} className="glass-subcard rounded-2xl p-4">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#696a6d]">
+                      <span className="font-mono font-semibold text-[#101113]">
+                        第 {sent.id} 句 · 含 {sent.hard_word_count} 个分级生词
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => speakWord(sent.text, { accent: "en-GB", rate: 1.0 })}
+                          className="glass-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#101113]"
+                        >
+                          <Volume2 className="h-3 w-3 text-[#0066d6]" /> 朗读
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(sent.text, { accent: "en-GB", rate: 0.75 })}
+                          className="glass-pill inline-flex h-7 items-center rounded-full px-2 font-mono text-[10.5px] font-medium text-[#52525b]"
+                        >
+                          0.75x
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => sendTextToSentenceListening(sent.text)}
+                          className="glass-pill-blue inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[#1759a8]"
+                        >
+                          <Headphones className="h-3 w-3" /> 精听此句
+                        </button>
+                      </div>
+                    </div>
+                    <p className="mt-2 font-en-display text-[15px] leading-relaxed text-[#1d1d1f]">
+                      {sent.segments.map((seg, i) => {
+                        if (!seg.lemma) return <React.Fragment key={i}>{seg.text}</React.Fragment>;
+                        const tier = (seg.exam_tier || "cet6") as ExamTierId;
+                        if (!enabledTiers.has(tier)) {
+                          return <React.Fragment key={i}>{seg.text}</React.Fragment>;
+                        }
+                        const meta = TIER_META[tier];
+                        const isActive = activeLemma === seg.lemma;
+                        const wObj = wordByLemma.get(seg.lemma);
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => {
+                              setActiveLemma(seg.lemma!);
+                              if (wObj) speakWord(wObj.word);
+                            }}
+                            className={`inline rounded px-1 py-0.5 font-semibold transition ${
+                              isActive ? meta.activeHighlight : meta.highlight
+                            }`}
+                          >
+                            {seg.text}
+                          </button>
+                        );
+                      })}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Active Word Mini Spotlight Bar */}
             {activeLemma && wordByLemma.get(activeLemma) && (
               <div className="glass-subcard mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
                 {(() => {
                   const w = wordByLemma.get(activeLemma)!;
+                  const tier = (w.exam_tier || "cet6") as ExamTierId;
+                  const meta = TIER_META[tier];
                   return (
                     <>
                       <div className="min-w-0 flex-1">
@@ -396,6 +692,9 @@ export default function ArticleReaderPage() {
                             {w.word}
                           </strong>
                           <span className="text-xs text-[#696a6d]">{w.phonetic}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>
+                            {meta.label}
+                          </span>
                           {w.coca_rank && (
                             <span className="rounded-full bg-black/[0.06] px-2 py-0.5 font-mono text-[10px] text-[#52525b]">
                               COCA #{w.coca_rank}
@@ -429,39 +728,43 @@ export default function ArticleReaderPage() {
             )}
           </div>
 
-          {/* Right: Extracted Word List & Batch Action Toolbar */}
-          <div className="glass-panel rounded-[28px] p-6">
+          {/* Right: Tier-Filtered Word List & Batch Action Toolbar */}
+          <div className="glass-panel rounded-[28px] p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[#101113]">
-                提取生词清单（已选 {selectedWordList.length} / {result.extracted_count}）
+                分级生词清单（已选 {selectedWordList.length} / {filteredExtractedWords.length}）
               </h2>
               <button
                 type="button"
                 onClick={() => {
-                  if (selectedLemmas.size === result.extracted_words.length) {
+                  const allFilteredSelected = filteredExtractedWords.every((w) =>
+                    selectedLemmas.has(w.word.toLowerCase())
+                  );
+                  if (allFilteredSelected) {
                     setSelectedLemmas(new Set());
                   } else {
                     setSelectedLemmas(
-                      new Set(result.extracted_words.map((w) => w.word.toLowerCase()))
+                      new Set(filteredExtractedWords.map((w) => w.word.toLowerCase()))
                     );
                   }
                 }}
                 className="text-xs font-medium text-[#0066d6] hover:underline"
               >
-                {selectedLemmas.size === result.extracted_words.length ? "取消全选" : "全选"}
+                {filteredExtractedWords.every((w) => selectedLemmas.has(w.word.toLowerCase()))
+                  ? "取消全选"
+                  : "全选当前分级"}
               </button>
             </div>
 
-            {/* Action Pills: Walkman, Dictation, Print A4, Anki, CSV, Import */}
             {selectedWordList.length > 0 && (
               <div className="mt-3 space-y-2.5 rounded-2xl bg-black/[0.035] p-3">
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setWalkmanOpen(true)}
+                    onClick={() => setWalkmanMode("words")}
                     className="glass-pill-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium text-[#1759a8]"
                   >
-                    <Headphones className="h-3.5 w-3.5" /> 磨耳朵连播
+                    <Headphones className="h-3.5 w-3.5" /> 生词磨耳朵
                   </button>
                   <button
                     type="button"
@@ -479,7 +782,7 @@ export default function ArticleReaderPage() {
                           phonetic: w.phonetic,
                           meaning: w.meaning,
                         })),
-                        "外刊精读生词"
+                        activePassage?.titleCn || "外刊精读生词"
                       )
                     }
                     className="glass-pill inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium"
@@ -497,7 +800,7 @@ export default function ArticleReaderPage() {
                           example: w.example,
                           tag: "article-reader",
                         })),
-                        "外刊生词"
+                        activePassage?.titleCn || "外刊生词"
                       );
                       toast.success("已导出 Anki .tsv 文件");
                     }}
@@ -516,7 +819,7 @@ export default function ArticleReaderPage() {
                           example: w.example,
                           tag: w.vocabulary_name,
                         })),
-                        "外刊生词"
+                        activePassage?.titleCn || "外刊生词"
                       );
                       toast.success("已导出 CSV 表格");
                     }}
@@ -550,18 +853,20 @@ export default function ArticleReaderPage() {
                     className="glass-btn-dark inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white disabled:opacity-50"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
-                    {importing ? "正在导入…" : "批量导入自建词库"}
+                    {importing ? "正在导入…" : "智能去重导入自建词库"}
                   </button>
                 </div>
               </div>
             )}
 
             {/* Word Cards */}
-            <div className="mt-3 max-h-[480px] space-y-2 overflow-y-auto pr-1">
-              {result.extracted_words.length ? (
-                result.extracted_words.map((w) => {
+            <div className="mt-3 max-h-[520px] space-y-2 overflow-y-auto pr-1">
+              {filteredExtractedWords.length ? (
+                filteredExtractedWords.map((w) => {
                   const lemma = w.word.toLowerCase();
                   const checked = selectedLemmas.has(lemma);
+                  const tier = (w.exam_tier || "cet6") as ExamTierId;
+                  const meta = TIER_META[tier];
                   return (
                     <div
                       key={lemma}
@@ -593,8 +898,8 @@ export default function ArticleReaderPage() {
                             {w.word}
                           </strong>
                           <span className="text-[11px] text-[#696a6d]">{w.phonetic}</span>
-                          <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10px] text-[#52525b]">
-                            {w.vocabulary_name}
+                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${meta.badge}`}>
+                            {meta.short}
                           </span>
                         </div>
                         <p className="mt-0.5 line-clamp-2 text-[11px] text-[#52525b]">
@@ -624,7 +929,7 @@ export default function ArticleReaderPage() {
                 })
               ) : (
                 <p className="py-10 text-center text-xs text-[#8e8e93]">
-                  当前难度门槛下未发现生词，试试把过滤门槛调低一点！
+                  当前难度与分级过滤下未发现生词，试试放宽词频门槛或点亮上方分级标签！
                 </p>
               )}
             </div>
@@ -641,10 +946,14 @@ export default function ArticleReaderPage() {
       />
 
       <AudioWalkmanPlayer
-        open={walkmanOpen}
-        title="外刊精读提取生词"
-        words={selectedWordList}
-        onClose={() => setWalkmanOpen(false)}
+        open={walkmanMode !== "closed"}
+        title={
+          walkmanMode === "sentences"
+            ? `${activePassage?.titleCn || "外刊原文"} · 逐句随身听`
+            : `${activePassage?.titleCn || "外刊精读"} · 提取生词`
+        }
+        words={walkmanItems}
+        onClose={() => setWalkmanMode("closed")}
       />
     </main>
   );
