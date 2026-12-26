@@ -84,7 +84,7 @@ export const LISTENING_DIAGNOSIS_ITEMS: ListeningDiagnosisItem[] = [
     symptom: "题面写的是 book in advance，录音说的是 reserve beforehand，听完才发现早过了。",
     fixAction: "每天刷 15 组高频同义替换词对，训练听觉瞬间映射。",
     href: "/synonym-match",
-    cta: "去刷同义替换 (72组)",
+    cta: "去刷同义替换 (150组)",
   },
   {
     id: "signal",
@@ -100,7 +100,7 @@ export const LISTENING_DIAGNOSIS_ITEMS: ListeningDiagnosisItem[] = [
     symptom: "没提前看清空位前后的 a / less / much 或谓语单复数，导致填错词性或漏掉 -s。",
     fixAction: "专门刷一遍 Part 1–4 答案词预判训练，把 6 大语法锁死规则练成本能。",
     href: "/answer-prediction",
-    cta: "去练答案词预判 (26题)",
+    cta: "去练答案词预判 (60题)",
   },
   {
     id: "numbers",

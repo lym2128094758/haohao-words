@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { speakWord } from "@/lib/speech";
 import { playFeedbackTone } from "@/lib/dictation-grader";
+import { EXTRA_SYNONYM_PAIRS } from "@/lib/ielts-synonyms-extra";
 
 interface SynonymPair {
   id: number;
@@ -24,7 +25,7 @@ interface SynonymPair {
   scene: string;
 }
 
-const SYNONYM_PAIRS: SynonymPair[] = [
+const BASE_SYNONYM_PAIRS: SynonymPair[] = [
   // 1. 数量与趋势变化
   { id: 1, category: "数量与趋势", questionExpr: "increase rapidly", audioExpr: "surge / rocket", meaning: "急剧增长", scene: "Part 4 图表与数据趋势" },
   { id: 2, category: "数量与趋势", questionExpr: "decrease gradually", audioExpr: "decline / drop off", meaning: "逐渐下降", scene: "Part 4 人口与销量变化" },
@@ -109,6 +110,8 @@ const SYNONYM_PAIRS: SynonymPair[] = [
   { id: 71, category: "职场与动作", questionExpr: "simplify", audioExpr: "streamline / cut red tape", meaning: "简化；精简流程", scene: "企业管理与效率提升" },
   { id: 72, category: "职场与动作", questionExpr: "confirm / prove", audioExpr: "corroborate / validate / verify", meaning: "证实；验证", scene: "实验与报告复核" },
 ];
+
+const SYNONYM_PAIRS: SynonymPair[] = [...BASE_SYNONYM_PAIRS, ...EXTRA_SYNONYM_PAIRS];
 
 const CATEGORIES = ["全部", ...Array.from(new Set(SYNONYM_PAIRS.map((p) => p.category)))];
 

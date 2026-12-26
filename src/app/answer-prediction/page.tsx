@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { speakWord } from "@/lib/speech";
 import { playFeedbackTone } from "@/lib/dictation-grader";
+import { EXTRA_PREDICTION_QUESTIONS } from "@/lib/ielts-prediction-extra";
 
 interface PredictionOption {
   id: string;
@@ -36,7 +37,7 @@ interface PredictionQuestion {
   options: PredictionOption[];
 }
 
-const QUESTIONS: PredictionQuestion[] = [
+const BASE_QUESTIONS: PredictionQuestion[] = [
   {
     id: 1,
     section: "Part 1",
@@ -507,6 +508,11 @@ const QUESTIONS: PredictionQuestion[] = [
   },
 ];
 
+const QUESTIONS: PredictionQuestion[] = [
+  ...BASE_QUESTIONS,
+  ...EXTRA_PREDICTION_QUESTIONS,
+];
+
 export default function AnswerPredictionPage() {
   const [sectionFilter, setSectionFilter] = useState<"ALL" | "Part 1" | "Part 2" | "Part 3" | "Part 4">("ALL");
   const [idx, setIdx] = useState(0);
@@ -514,6 +520,7 @@ export default function AnswerPredictionPage() {
   const [submitted, setSubmitted] = useState(false);
   const [records, setRecords] = useState<{ id: number; passed: boolean; picked: string[] }[]>([]);
   const [onlyWrongMode, setOnlyWrongMode] = useState(false);
+  const [autoPlayOnReveal, setAutoPlayOnReveal] = useState(true);
 
   const activeList = useMemo(() => {
     const bySection =
@@ -545,6 +552,11 @@ export default function AnswerPredictionPage() {
       validIds.every((v, i) => v === pickedSorted[i]);
     playFeedbackTone(passed ? "correct" : "wrong");
     setSubmitted(true);
+    if (autoPlayOnReveal) {
+      window.setTimeout(() => {
+        speakWord(current.fullSentence, { accent: "en-GB", rate: 0.95 });
+      }, 260);
+    }
     setRecords((prev) => {
       const rest = prev.filter((r) => r.id !== current.id);
       return [...rest, { id: current.id, passed, picked: selected }];
@@ -646,9 +658,38 @@ export default function AnswerPredictionPage() {
             />
           </div>
 
-          {/* Context Question Card */}
+          {/* Context Question Card + Real British Neural TTS Audio Controls */}
           <div className="mt-5 rounded-[24px] border border-white/75 bg-white/75 p-6 shadow-2xs">
-            <p className="text-[11px] font-medium text-[#696a6d]">题干语境（请预判空位处可能填入的答案特征）：</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-medium text-[#696a6d]">
+                题干语境（先看语法预判，也可随时播放英音真题原句听辨）：
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => speakWord(current.fullSentence, { accent: "en-GB", rate: 0.95 })}
+                  className="glass-pill-blue inline-flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-medium text-[#1759a8]"
+                >
+                  <Volume2 className="h-3 w-3" /> 听英音原句
+                </button>
+                <button
+                  type="button"
+                  onClick={() => speakWord(current.fullSentence, { accent: "en-GB", rate: 0.75 })}
+                  className="glass-pill inline-flex h-7 items-center rounded-full px-2.5 font-mono text-[10.5px] font-medium text-[#52525b]"
+                >
+                  0.75x 慢读
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1 pl-1 text-[10.5px] text-[#696a6d]">
+                  <input
+                    type="checkbox"
+                    checked={autoPlayOnReveal}
+                    onChange={(e) => setAutoPlayOnReveal(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-[#0066d6]"
+                  />
+                  核对后自动播音
+                </label>
+              </div>
+            </div>
             <p className="mt-3 font-en-display text-lg leading-relaxed text-[#101113] sm:text-xl">
               {current.beforeBlank}
               <span className="mx-1 inline-block min-w-[96px] rounded-lg border-b-2 border-[#0066d6] bg-[#0066d6]/[0.09] px-3 py-0.5 text-center font-semibold text-[#0055b8]">

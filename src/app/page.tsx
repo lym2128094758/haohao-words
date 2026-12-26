@@ -641,13 +641,13 @@ export default function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                <ArrowLeftRight className="h-3 w-3" /> 72 组同义替换
+                <ArrowLeftRight className="h-3 w-3" /> 150 组同义替换
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#8e8e93] transition group-hover:translate-x-0.5 group-hover:text-amber-700" />
             </div>
             <p className="mt-2.5 text-sm font-semibold text-[#101113]">同义替换库 &amp; 速配测</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#696a6d]">
-              6 大场景题面与录音同义替换速览，支持限时配对训练
+              8 大场景剑桥雅思 4–19 同义替换速览，支持真人听读与限时配对
             </p>
           </Link>
         </div>
