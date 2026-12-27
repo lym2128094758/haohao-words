@@ -95,6 +95,9 @@ async function main() {
     ["POST", "/api/personal-vocabularies/parse-file"],
     ["GET", "/api/personal-vocabularies/pv_demo_1/export?format=apkg"],
     ["GET", "/api/statistics/stubborn-words"],
+    ["GET", "/api/agent-memory"],
+    ["POST", "/api/agent-memory"],
+    ["POST", "/api/agent-memory/mcp"],
   ];
 
   for (const [method, endpoint] of authGates) {

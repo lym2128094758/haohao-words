@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start -p 3000",
     "verify:grader": "node scripts/verify-dictation-grader.mjs",
-    "verify:api": "node scripts/verify-api-regression.mjs"
+    "verify:api": "node scripts/verify-api-regression.mjs",
+    "memory:render": "node scripts/sync-agent-memory.mjs --render",
+    "memory:pull": "node scripts/sync-agent-memory.mjs --pull",
+    "memory:push": "node scripts/sync-agent-memory.mjs --push"
   },
   "dependencies": {
     "@fontsource/lora": "^5.3.1",

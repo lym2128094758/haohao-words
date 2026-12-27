@@ -693,8 +693,56 @@ assertEq(
   [buildNeuralTtsUrl("alpha", "en-US"), buildNeuralTtsUrl("beta", "en-US")]
 );
 
+// === Shared Agent Memory Secret Guard, Search & Markdown Renderer Cases ===
+const agentMemoryMod = { exports: {} };
+const agentMemoryRequire = (id) => {
+  if (id === "./db") return { getAuthUser: () => null, readDb: () => ({}) };
+  return require(id);
+};
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/agent-memory.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }
+  ).outputText
+)(agentMemoryMod.exports, agentMemoryRequire, agentMemoryMod);
+
+const { containsSensitiveSecret, searchSharedMemory, renderSharedMemoryMarkdown } = agentMemoryMod.exports;
+assertEq(
+  "Shared memory secret guard blocks API keys & private keys while allowing normal notes",
+  [
+    Boolean(containsSensitiveSecret("leaked sk-1234567890abcdefghijklmnop")),
+    Boolean(containsSensitiveSecret("-----BEGIN RSA PRIVATE KEY-----")),
+    Boolean(containsSensitiveSecret("SMTP_PASS=mySecret12345")),
+    containsSensitiveSecret("Deployed PWA offline cache v4 to https://42.194.236.167"),
+  ],
+  [true, true, true, null]
+);
+
+const seedMemoryDoc = JSON.parse(
+  fs.readFileSync(path.resolve(process.cwd(), "docs/AGENT_MEMORY.json"), "utf8")
+);
+const memSearch = searchSharedMemory(seedMemoryDoc, "sqlite");
+const renderedMemoryMd = renderSharedMemoryMarkdown(seedMemoryDoc, {
+  storageEngine: "sqlite-wal",
+  walMode: true,
+  collections: 29,
+});
+assertEq(
+  "Shared memory seed parses cleanly, searches across modules/milestones & renders Markdown dossier",
+  [
+    seedMemoryDoc.modules.length >= 10,
+    seedMemoryDoc.exclusions.length >= 5,
+    memSearch.milestones.length >= 1,
+    renderedMemoryMd.includes("跨 Agent 共享项目记忆") && renderedMemoryMd.includes("[REJECTED]"),
+  ],
+  [true, true, true, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 64 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 66 VERIFICATION ASSERTIONS PASSED!");
