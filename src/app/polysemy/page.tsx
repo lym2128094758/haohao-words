@@ -32,6 +32,7 @@ import {
 } from "@/lib/word-export";
 import { READER_HANDOFF_KEY, saveCustomArticleHistory } from "@/lib/daily-goal";
 import { useToast } from "@/components/ToastProvider";
+import { OfflineCacheButton } from "@/components/OfflineCacheButton";
 import type { WalkmanWord } from "@/components/AudioWalkmanPlayer";
 
 const AudioWalkmanPlayer = dynamic(
@@ -441,6 +442,20 @@ export default function PolysemyTrapPage() {
             >
               <Headphones className="h-3.5 w-3.5" /> 僻义磨耳朵连播
             </button>
+            <OfflineCacheButton
+              packId={`polysemy-${selectedCat}`}
+              title={`熟词僻义 · ${currentCatLabel}`}
+              href="/polysemy"
+              items={catPool.map((p) => ({
+                word: p.word,
+                meaning: p.examMeaning,
+                example: p.examExample,
+              }))}
+              accent="en-GB"
+              includeExamples
+              maxItems={30}
+              label="离线缓存本类"
+            />
             <button
               type="button"
               onClick={sendToListening}

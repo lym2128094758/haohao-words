@@ -630,8 +630,71 @@ assertEq(
   [8, 8, 8, true]
 );
 
+// === PWA Offline Pack Pre-Warming URL Builder Cases ===
+const offlineSpeechMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/speech.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(offlineSpeechMod.exports, require, offlineSpeechMod);
+
+const offlinePackMod = { exports: {} };
+const offlineRequire = (id) => {
+  if (id === "./speech") return offlineSpeechMod.exports;
+  return require(id);
+};
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/offline-pack.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(offlinePackMod.exports, offlineRequire, offlinePackMod);
+
+const { buildNeuralTtsUrl } = offlineSpeechMod.exports;
+const { buildOfflinePackTtsUrls } = offlinePackMod.exports;
+
+const packUrls = buildOfflinePackTtsUrls(
+  [
+    { word: "resilient", meaning: "adj. 有韧性的；能复原的", example: "Resilient systems recover fast." },
+    { word: "resilient", meaning: "adj. 有韧性的；能复原的", example: "Resilient systems recover fast." },
+    { word: "pragmatic", meaning: "adj. 务实的", example: "Take a pragmatic approach." },
+  ],
+  { accent: "en-GB", includeChineseMeaning: true, includeExamples: true, maxItems: 50 }
+);
+assertEq(
+  "Offline pack URL builder deduplicates clips and matches speech.ts exact /api/tts cache keys",
+  [
+    packUrls.length,
+    packUrls[0] === buildNeuralTtsUrl("resilient", "en-GB"),
+    packUrls.some((u) => u.includes("accent=zh-CN")),
+    packUrls.includes(buildNeuralTtsUrl("Take a pragmatic approach.", "en-GB")),
+  ],
+  [6, true, true, true]
+);
+
+const cappedUrls = buildOfflinePackTtsUrls(
+  [
+    { word: "alpha", meaning: "n. 阿尔法" },
+    { word: "beta", meaning: "n. 贝塔" },
+    { word: "gamma", meaning: "n. 伽马" },
+  ],
+  { accent: "en-US", includeChineseMeaning: false, includeExamples: false, maxItems: 2 }
+);
+assertEq(
+  "Offline pack URL builder respects maxItems cap and includeChineseMeaning=false",
+  cappedUrls,
+  [buildNeuralTtsUrl("alpha", "en-US"), buildNeuralTtsUrl("beta", "en-US")]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 62 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 64 VERIFICATION ASSERTIONS PASSED!");

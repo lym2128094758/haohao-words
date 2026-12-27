@@ -270,10 +270,14 @@ async function main() {
     }
     const swRes = await fetchStatus("/sw.js");
     const swText = await swRes.text();
-    if (swRes.status !== 200 || !swText.includes("haohao-tts-v1")) {
-      throw new Error(`sw.js missing TTS cache shell`);
+    if (
+      swRes.status !== 200 ||
+      !swText.includes("haohao-tts-v1") ||
+      !swText.includes("haohao-vocab-data-v1")
+    ) {
+      throw new Error(`sw.js missing TTS or offline vocab-data cache shell`);
     }
-    return `${manifest.icons.length} icons, ${manifest.shortcuts.length} shortcuts, sw.js v3`;
+    return `${manifest.icons.length} icons, ${manifest.shortcuts.length} shortcuts, sw.js v4`;
   });
 
   // 11. SQLite WAL Storage Engine Health & Collection Verification

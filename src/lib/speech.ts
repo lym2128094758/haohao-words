@@ -87,12 +87,20 @@ export function cleanChineseMeaningForSpeech(raw: string): string {
   return cleaned.length > 56 ? `${cleaned.slice(0, 56)}` : cleaned;
 }
 
+export function buildNeuralTtsUrl(
+  text: string,
+  accent: "en-US" | "en-GB" | "zh-CN"
+): string {
+  return `/api/tts?text=${encodeURIComponent(text)}&accent=${encodeURIComponent(accent)}`;
+}
+
 function buildAudioSource(
   clean: string,
   accent: "en-US" | "en-GB" | "zh-CN",
   forceNeural = false
 ): { key: string; url: string } {
-  if (accent !== "zh-CN" && !forceNeural && canUseDictVoice(clean)) {
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (accent !== "zh-CN" && !forceNeural && !isOffline && canUseDictVoice(clean)) {
     const type = accent === "en-GB" ? 1 : 2;
     return {
       key: `dict|${clean.toLowerCase()}|${accent}`,
@@ -101,7 +109,7 @@ function buildAudioSource(
   }
   return {
     key: `neural|${clean.toLowerCase()}|${accent}`,
-    url: `/api/tts?text=${encodeURIComponent(clean)}&accent=${encodeURIComponent(accent)}`,
+    url: buildNeuralTtsUrl(clean, accent),
   };
 }
 
@@ -256,6 +264,13 @@ export function speakWord(text: string, override?: Partial<SpeechPrefs>, onEnd?:
       onFail();
     }
   };
+
+  // Offline-first fast path: skip cross-origin DictVoice and hit local SW-cached /api/tts directly
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (isOffline && canUseNeuralTts(clean)) {
+    playAudioElement(true, () => speakViaWebSpeech(clean, prefs, onEnd));
+    return;
+  }
 
   // Tier 1: Short words/phrases use instant studio DictVoice -> fallback to Neural TTS -> Web Speech
   if (canUseDictVoice(clean)) {

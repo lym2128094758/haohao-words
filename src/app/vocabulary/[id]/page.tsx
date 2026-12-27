@@ -41,6 +41,7 @@ import { GlassCollectionPicker, GlassSelect } from "@/components/GlassSelect";
 import { QuickCardWord, WordAiMemoryPanel } from "@/components/WordAiMemoryPanel";
 import { HandwritingModal } from "@/components/HandwritingModal";
 import { AudioWalkmanPlayer } from "@/components/AudioWalkmanPlayer";
+import { OfflineCacheButton } from "@/components/OfflineCacheButton";
 import { recordLocalStudyIncrement } from "@/lib/daily-goal";
 import {
   FlashcardItem,
@@ -867,6 +868,30 @@ function VocabularyDetailInner() {
                   <Headphones className="h-3.5 w-3.5" />
                   <span className="hidden md:inline">随身听</span>
                 </button>
+                <OfflineCacheButton
+                  packId={`vocab-${vocabId}-p${page}-${sort}`}
+                  title={`${book?.name || vocabId} · 第 ${page} 页`}
+                  href={`/vocabulary/${encodeURIComponent(vocabId)}`}
+                  items={words.map((w) => ({
+                    word: w.word,
+                    meaning: w.meaning || "",
+                    example: w.example || "",
+                  }))}
+                  maxItems={Math.min(words.length, 60)}
+                  extraDataUrls={(() => {
+                    const sp = new URLSearchParams();
+                    sp.set("page", String(page));
+                    sp.set("limit", String(pageSize));
+                    if (filter) sp.set("status", filter);
+                    if (searchQuery) sp.set("q", searchQuery);
+                    if (sort) sp.set("sort", sort);
+                    if (sort === "random") sp.set("seed", String(randomSeed));
+                    if (letter) sp.set("letter", letter);
+                    return [`/api/vocabularies/${encodeURIComponent(vocabId)}/words?${sp.toString()}`];
+                  })()}
+                  compact
+                  label="离线缓存"
+                />
                 <button
                   type="button"
                   onClick={() => {

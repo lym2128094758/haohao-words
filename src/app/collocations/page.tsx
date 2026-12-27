@@ -33,6 +33,7 @@ import {
 } from "@/lib/word-export";
 import { READER_HANDOFF_KEY, saveCustomArticleHistory } from "@/lib/daily-goal";
 import { useToast } from "@/components/ToastProvider";
+import { OfflineCacheButton } from "@/components/OfflineCacheButton";
 import type { WalkmanWord } from "@/components/AudioWalkmanPlayer";
 
 const AudioWalkmanPlayer = dynamic(
@@ -469,6 +470,20 @@ export default function CollocationsLabPage() {
             >
               <Headphones className="h-3.5 w-3.5" /> 本组磨耳朵连播
             </button>
+            <OfflineCacheButton
+              packId={`collocations-${selectedTrack}`}
+              title={`高频搭配 · ${currentTrackLabel}`}
+              href="/collocations"
+              items={trackPool.map((c) => ({
+                word: c.phrase,
+                meaning: c.meaningCn,
+                example: c.example,
+              }))}
+              accent="en-GB"
+              includeExamples
+              maxItems={35}
+              label="离线缓存本组"
+            />
             <button
               type="button"
               onClick={sendTrackToSentenceListening}

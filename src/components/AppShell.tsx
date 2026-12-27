@@ -68,6 +68,10 @@ const OmniCommandPalette = dynamic(
   () => import("./OmniCommandPalette").then((m) => m.OmniCommandPalette),
   { ssr: false }
 );
+const OfflineCacheManagerCard = dynamic(
+  () => import("./OfflineCacheButton").then((m) => m.OfflineCacheManagerCard),
+  { ssr: false }
+);
 
 interface AppUser {
   id: number;
@@ -1058,6 +1062,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   isIos={pwa.isIos}
                   onTrigger={pwa.triggerInstall}
                 />
+                <OfflineCacheManagerCard onNavigate={() => setSettingsOpen(false)} />
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"

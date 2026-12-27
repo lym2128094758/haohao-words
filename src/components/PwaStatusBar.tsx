@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Smartphone, WifiOff } from "lucide-react";
+import { getOfflineCacheSummary } from "@/lib/offline-pack";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -67,6 +68,21 @@ export function usePwaStatus() {
 }
 
 export function OfflineStatusPill({ isOnline }: { isOnline: boolean }) {
+  const [clipCount, setClipCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (isOnline) return;
+    let active = true;
+    getOfflineCacheSummary()
+      .then((s) => {
+        if (active && s.supported) setClipCount(s.ttsClipCount);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOnline]);
+
   if (isOnline) return null;
   return (
     <div
@@ -74,7 +90,12 @@ export function OfflineStatusPill({ isOnline }: { isOnline: boolean }) {
       className="glass-popover fixed left-1/2 top-[72px] z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-400/40 px-4 py-1.5 text-xs font-medium text-amber-800 shadow-lg"
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-      <span>离线模式 · 已缓存词页与语音可继续听写</span>
+      <span>
+        离线模式 ·{" "}
+        {clipCount && clipCount > 0
+          ? `本地已就绪 ${clipCount} 条真人语音，可继续磨耳朵与听写`
+          : "已缓存词页与语音可继续听写"}
+      </span>
     </div>
   );
 }
