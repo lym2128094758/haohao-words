@@ -6,6 +6,7 @@ import {
   recordSharedMemoryConstraint,
   renderSharedMemoryMarkdown,
   searchSharedMemory,
+  upsertSharedProject,
   verifyAgentMemoryAccess,
 } from "@/lib/agent-memory";
 
@@ -28,6 +29,38 @@ const MCP_TOOLS = [
           type: "string",
           description: "Optional filter for entries: progress, decision, bugfix, preference, handoff, architecture, note.",
         },
+        project: {
+          type: "string",
+          description: "Optional project slug filter (e.g. 'haohao-words'). Omit to read ALL projects in the unified memory.",
+        },
+      },
+    },
+  },
+  {
+    name: "upsert_project_memory",
+    description:
+      "Register or update a project's full structured profile inside the unified multi-project shared memory hub (repo, live URL, stack, architecture, modules, milestones, runbook, open todos). Never include secrets.",
+    inputSchema: {
+      type: "object",
+      required: ["slug", "name", "summary"],
+      properties: {
+        slug: { type: "string", description: "Short unique project slug (lowercase letters, digits, hyphens, e.g. 'my-app')." },
+        name: { type: "string", description: "Human-readable project name." },
+        summary: { type: "string", description: "Concise overview of what the project does and its current state." },
+        status: { type: "string", enum: ["active", "paused", "completed", "archived"] },
+        repo_url: { type: "string" },
+        live_url: { type: "string" },
+        local_workspace: { type: "string" },
+        server_workspace: { type: "string" },
+        tech_stack: { type: "array", items: { type: "string" } },
+        architecture: { type: "string" },
+        modules: { type: "array", items: { type: "string" } },
+        key_files: { type: "array", items: { type: "string" } },
+        verify_commands: { type: "array", items: { type: "string" } },
+        ops_runbook: { type: "array", items: { type: "string" } },
+        milestones: { type: "array", items: { type: "string" } },
+        open_todos: { type: "array", items: { type: "string" } },
+        owner_agent: { type: "string" },
       },
     },
   },
@@ -53,6 +86,7 @@ const MCP_TOOLS = [
       properties: {
         title: { type: "string", description: "Short summary title of the memory note." },
         content: { type: "string", description: "Detailed Markdown/plain note for future agents." },
+        project: { type: "string", description: "Optional project slug this note belongs to." },
         category: {
           type: "string",
           enum: ["progress", "decision", "bugfix", "preference", "handoff", "architecture", "note"],
@@ -202,8 +236,20 @@ export async function POST(req: NextRequest) {
       if (toolName === "read_shared_memory") {
         const doc = loadSharedMemory();
         const cat = String(args.category || "").trim();
+        const proj = String(args.project || "").trim();
         const fmt = String(args.format || "md").toLowerCase();
-        const scoped = cat ? { ...doc, ...searchSharedMemory(doc, "", cat) } : doc;
+        const scoped = cat
+          ? (() => {
+              const r = searchSharedMemory(doc, "", cat, proj);
+              return {
+                ...doc,
+                projects: Object.fromEntries(r.projects.map((p) => [p.slug, p])),
+                modules: r.modules,
+                milestones: r.milestones,
+                entries: r.entries,
+              };
+            })()
+          : doc;
         let storage: any = {};
         try {
           readDb();
@@ -217,26 +263,50 @@ export async function POST(req: NextRequest) {
                 walMode: storage.walMode,
                 collections: storage.collectionCount,
                 source: "mcp-tool",
+                projectFilter: proj || undefined,
               });
         return jsonRpcOk(id, { content: [{ type: "text", text }] });
       }
 
       if (toolName === "search_shared_memory") {
         const doc = loadSharedMemory();
-        const res = searchSharedMemory(doc, String(args.query || ""), args.category);
+        const res = searchSharedMemory(doc, String(args.query || ""), args.category, args.project);
         return jsonRpcOk(id, {
           content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
         });
       }
 
-      if (toolName === "append_shared_memory" || toolName === "record_user_constraint") {
+      if (
+        toolName === "append_shared_memory" ||
+        toolName === "record_user_constraint" ||
+        toolName === "upsert_project_memory"
+      ) {
         if (auth.role !== "write") {
           return jsonRpcErr(id, -32003, "Read-only token cannot write shared memory", 403);
+        }
+        if (toolName === "upsert_project_memory") {
+          const { project, doc } = upsertSharedProject({
+            ...args,
+            owner_agent: args.owner_agent || auth.actor,
+          });
+          return jsonRpcOk(id, {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  { saved: true, project, project_count: Object.keys(doc.projects || {}).length },
+                  null,
+                  2
+                ),
+              },
+            ],
+          });
         }
         if (toolName === "append_shared_memory") {
           const { entry, doc } = appendSharedMemoryEntry({
             title: args.title,
             content: args.content,
+            project: args.project,
             category: args.category,
             author_agent: args.author_agent || auth.actor,
             tags: args.tags,

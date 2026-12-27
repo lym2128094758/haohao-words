@@ -4,18 +4,20 @@ import {
   appendSharedMemoryEntry,
   containsSensitiveSecret,
   deleteSharedMemoryEntry,
+  deleteSharedProject,
   loadSharedMemory,
   recordSharedMemoryConstraint,
   renderSharedMemoryMarkdown,
   saveSharedMemory,
   searchSharedMemory,
   SharedMemoryDocument,
+  upsertSharedProject,
   verifyAgentMemoryAccess,
 } from "@/lib/agent-memory";
 
 export const dynamic = "force-dynamic";
 
-const MAX_POST_BYTES = 32768;
+const MAX_POST_BYTES = 131072;
 
 export async function GET(req: NextRequest) {
   const auth = verifyAgentMemoryAccess(req, false);
@@ -29,6 +31,7 @@ export async function GET(req: NextRequest) {
   const doc = loadSharedMemory();
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   const category = (req.nextUrl.searchParams.get("category") || "").trim();
+  const projectFilter = (req.nextUrl.searchParams.get("project") || "").trim();
   const formatParam = (req.nextUrl.searchParams.get("format") || "").trim().toLowerCase();
   const accept = (req.headers.get("accept") || "").toLowerCase();
   const wantMarkdown = formatParam === "md" || formatParam === "markdown" || (!formatParam && accept.includes("text/markdown"));
@@ -45,7 +48,18 @@ export async function GET(req: NextRequest) {
       q || category
         ? {
             ...doc,
-            ...searchSharedMemory(doc, q, category),
+            ...(() => {
+              const res = searchSharedMemory(doc, q, category, projectFilter);
+              return {
+                projects: Object.fromEntries(res.projects.map((p) => [p.slug, p])),
+                modules: res.modules,
+                milestones: res.milestones,
+                preferences: res.preferences,
+                exclusions: res.exclusions,
+                ops_runbook: res.ops_runbook,
+                entries: res.entries,
+              };
+            })(),
           }
         : doc;
     const md = renderSharedMemoryMarkdown(filteredDoc, {
@@ -53,6 +67,7 @@ export async function GET(req: NextRequest) {
       walMode: storageInfo.walMode,
       collections: storageInfo.collectionCount,
       source: "live-server",
+      projectFilter: projectFilter || undefined,
     });
     return new NextResponse(md, {
       status: 200,
@@ -64,14 +79,15 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (q || category) {
-    const results = searchSharedMemory(doc, q, category);
+  if (q || category || projectFilter) {
+    const results = searchSharedMemory(doc, q, category, projectFilter);
     return NextResponse.json(
       {
         success: true,
         data: {
           mode: "search",
           access_role: auth.role,
+          project_filter: projectFilter || null,
           updated_at: doc.updated_at,
           revision: doc.revision,
           results,
@@ -90,6 +106,7 @@ export async function GET(req: NextRequest) {
           access_role: auth.role,
           server_time: new Date().toISOString(),
           storage: storageInfo,
+          project_count: Object.keys(doc.projects || {}).length,
           total_entries: (doc.entries || []).length,
         },
       },
@@ -110,7 +127,7 @@ export async function POST(req: NextRequest) {
   const rawText = await req.text();
   if (Buffer.byteLength(rawText, "utf8") > MAX_POST_BYTES) {
     return NextResponse.json(
-      { success: false, error: { code: "PAYLOAD_TOO_LARGE", message: "单次写入大小不得超过 32KB" } },
+      { success: false, error: { code: "PAYLOAD_TOO_LARGE", message: "单次写入大小不得超过 128KB" } },
       { status: 413 }
     );
   }
@@ -128,6 +145,39 @@ export async function POST(req: NextRequest) {
   const action = String(body?.action || "append_entry").trim();
 
   try {
+    if (action === "upsert_project") {
+      const { doc, project } = upsertSharedProject({
+        slug: body.slug,
+        name: body.name,
+        summary: body.summary,
+        status: body.status,
+        repo_url: body.repo_url,
+        live_url: body.live_url,
+        local_workspace: body.local_workspace,
+        server_workspace: body.server_workspace,
+        tech_stack: body.tech_stack,
+        architecture: body.architecture,
+        modules: body.modules,
+        key_files: body.key_files,
+        verify_commands: body.verify_commands,
+        ops_runbook: body.ops_runbook,
+        milestones: body.milestones,
+        open_todos: body.open_todos,
+        owner_agent: body.owner_agent || body.author_agent || auth.actor,
+        preferences: body.preferences,
+        exclusions: body.exclusions,
+      });
+      return NextResponse.json({
+        success: true,
+        data: {
+          action,
+          project,
+          project_count: Object.keys(doc.projects || {}).length,
+          updated_at: doc.updated_at,
+        },
+      });
+    }
+
     if (action === "add_exclusion" || action === "add_preference") {
       const kind = action === "add_exclusion" ? "exclusion" : "preference";
       const updated = recordSharedMemoryConstraint(kind, body.text, body.author_agent || auth.actor);
@@ -214,6 +264,7 @@ export async function POST(req: NextRequest) {
     const { doc, entry } = appendSharedMemoryEntry({
       title: body.title,
       content: body.content,
+      project: body.project,
       category: body.category,
       author_agent: body.author_agent || auth.actor,
       tags: body.tags,
@@ -243,6 +294,25 @@ export async function DELETE(req: NextRequest) {
       { success: false, error: { code: auth.status === 403 ? "FORBIDDEN" : "AUTH_REQUIRED", message: auth.message } },
       { status: auth.status }
     );
+  }
+
+  const projectSlug = (req.nextUrl.searchParams.get("project") || "").trim();
+  if (projectSlug) {
+    const res = deleteSharedProject(projectSlug);
+    if (!res.deleted) {
+      return NextResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: `未找到项目档案 ${projectSlug}` } },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({
+      success: true,
+      data: {
+        deleted_project: projectSlug,
+        remaining_projects: Object.keys(res.doc.projects || {}).length,
+        updated_at: res.doc.updated_at,
+      },
+    });
   }
 
   const id = (req.nextUrl.searchParams.get("id") || "").trim();

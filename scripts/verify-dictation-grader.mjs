@@ -709,7 +709,7 @@ new Function(
   ).outputText
 )(agentMemoryMod.exports, agentMemoryRequire, agentMemoryMod);
 
-const { containsSensitiveSecret, searchSharedMemory, renderSharedMemoryMarkdown } = agentMemoryMod.exports;
+const { containsSensitiveSecret, normalizeProjectSlug, searchSharedMemory, renderSharedMemoryMarkdown } = agentMemoryMod.exports;
 assertEq(
   "Shared memory secret guard blocks API keys & private keys while allowing normal notes",
   [
@@ -731,14 +731,15 @@ const renderedMemoryMd = renderSharedMemoryMarkdown(seedMemoryDoc, {
   collections: 29,
 });
 assertEq(
-  "Shared memory seed parses cleanly, searches across modules/milestones & renders Markdown dossier",
+  "Shared memory seed parses cleanly, searches across modules/milestones & renders multi-project Markdown dossier",
   [
     seedMemoryDoc.modules.length >= 10,
     seedMemoryDoc.exclusions.length >= 5,
     memSearch.milestones.length >= 1,
-    renderedMemoryMd.includes("跨 Agent 共享项目记忆") && renderedMemoryMd.includes("[REJECTED]"),
+    renderedMemoryMd.includes("多项目统一跨 Agent 共享记忆中枢") && renderedMemoryMd.includes("[REJECTED]"),
+    normalizeProjectSlug("My Quant Bot v2!"),
   ],
-  [true, true, true, true]
+  [true, true, true, true, "my-quant-bot-v2"]
 );
 
 if (failed > 0) {

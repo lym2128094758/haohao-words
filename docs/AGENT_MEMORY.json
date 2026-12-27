@@ -1,7 +1,67 @@
 {
-  "schema_version": 1,
-  "revision": "2026-12-27-v1",
-  "updated_at": "2026-12-27T11:05:00.000Z",
+  "schema_version": 2,
+  "revision": "2026-12-27-v2",
+  "updated_at": "2026-12-27T11:32:00.000Z",
+  "projects": {
+    "haohao-words": {
+      "slug": "haohao-words",
+      "name": "好好记单词",
+      "summary": "全栈 Next.js 15 英语词汇、词源拆解、外刊精读、智能听写、FSRS 闪卡与口语跟读备考平台，Apple 液态玻璃视觉，支持 PWA 一键离线词包与公网 HTTPS 独立运行。",
+      "status": "active",
+      "repo_url": "https://github.com/lym2128094758/haohao-words",
+      "live_url": "https://42.194.236.167",
+      "local_workspace": "d:\\Agy\\game\\haohao-words",
+      "server_workspace": "/home/ubuntu/haohao-words",
+      "tech_stack": [
+        "Next.js 15.5.29",
+        "React 19",
+        "TypeScript",
+        "Tailwind CSS",
+        "Node 24 SQLite WAL",
+        "Edge Neural TTS",
+        "PWA SW v4",
+        "Nginx + Let's Encrypt EC-384 IPv4 HTTPS"
+      ],
+      "architecture": "Node 24 原生 SQLite WAL（29 集合）+ Edge TTS 磁盘缓存 + SW v4 1500 条音频离线容灾 + Nginx TLS 1.3 HTTP/2 + 跨 Agent 多项目共享记忆中枢（REST/Markdown/MCP）。",
+      "modules": [
+        "24 本内置词书（20,954+ 独立词汇）与随身听 + 一键离线缓存",
+        "智能听写、13,749+ 句整句精听、影子跟读评分与原声/自录 A/B 录音对比",
+        "36 词根交互图谱 + 120 题构词拼装实验室",
+        "210 组高频搭配 + 150 组熟词僻义 + 84 组音标最小对立组",
+        "18 篇双语外刊 + 54 句长难句解剖台 + 雅思写作/口语/150 同义替换/60 题预判",
+        "FSRS 智能闪卡 + Anki .apkg / 欧路 / 墨墨双向互通 + 7 域 Ctrl+K 全局瞬搜"
+      ],
+      "key_files": [
+        "src/lib/db.ts",
+        "src/lib/agent-memory.ts",
+        "public/sw.js",
+        "src/lib/offline-pack.ts",
+        "src/lib/speech-scorer.ts",
+        "src/lib/vocab-exchange.ts"
+      ],
+      "verify_commands": [
+        "npx tsc --noEmit",
+        "npm run verify:grader",
+        "npm run build",
+        "$env:BASE_URL=\"https://42.194.236.167\"; node scripts/verify-api-regression.mjs"
+      ],
+      "ops_runbook": [
+        "远端 /home/ubuntu/haohao-words 非 git clone，需打包 tarball 至 scratch 目录 scp 后解压构建并重启 haohao-words.service",
+        "服务器内部存在腾讯云 NAT 回环限制，公网 HTTPS 回归需从本地运行"
+      ],
+      "milestones": [
+        "54898e7: PWA 一键离线词包与无网模式",
+        "19e53b4: 原声 vs 自录 A/B 工作室级对比录音器",
+        "392a3d0: 跨 Agent 共享记忆中枢（服务器 + GitHub 双备份）"
+      ],
+      "open_todos": [
+        "按需接入其他历史与在研项目至统一共享记忆中枢",
+        "可选：站内 /admin 共享记忆可视化控制台 / 词形家族全景卡 / 写作升格工坊"
+      ],
+      "owner_agent": "antigravity",
+      "updated_at": "2026-12-27T11:32:00.000Z"
+    }
+  },
   "project": {
     "name": "好好记单词",
     "english_name": "haohao-words",
