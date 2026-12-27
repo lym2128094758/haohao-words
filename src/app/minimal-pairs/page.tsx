@@ -6,6 +6,7 @@ import {
   Ear,
   Flame,
   Lightbulb,
+  Mic,
   RotateCcw,
   Search,
   Sparkles,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/minimal-pairs-data";
 import { speakWord } from "@/lib/speech";
 import { playFeedbackTone } from "@/lib/dictation-grader";
+import { VoiceCompareRecorder } from "@/components/VoiceCompareRecorder";
 
 const STORAGE_KEY = "haohao_minimal_pairs_progress_v1";
 
@@ -70,6 +72,7 @@ export default function MinimalPairsPage() {
   const [accent, setAccent] = useState<"en-GB" | "en-US">("en-GB");
   const [progress, setProgress] = useState<ProgressState>({ mastered: [], wrong: [] });
   const [searchQ, setSearchQ] = useState("");
+  const [activeAtlasRecorderId, setActiveAtlasRecorderId] = useState<string | null>(null);
 
   // Blind-listening drill state
   const [roundSize, setRoundSize] = useState<number>(12);
@@ -548,23 +551,41 @@ export default function MinimalPairsPage() {
                 })}
               </div>
 
-              {/* Mouth Articulation Tip & Next Button */}
+              {/* Mouth Articulation Tip, Native-vs-Self A/B Recorder & Next Button */}
               {pickedSide !== null && (
-                <div className="glass-subcard flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0066d6]/20 p-4 sm:p-5">
-                  <p className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-relaxed text-amber-950">
-                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                    <span>
-                      <strong>发音口型与听辨诀窍：</strong>
-                      {currentCard.item.mouthTip}
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="glass-btn-dark inline-flex h-10 shrink-0 items-center rounded-full px-6 text-xs font-semibold text-white"
-                  >
-                    {cursor + 1 >= deck.length ? "查看本轮战报" : "下一组 (Enter) →"}
-                  </button>
+                <div className="space-y-3">
+                  <div className="glass-subcard flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0066d6]/20 p-4 sm:p-5">
+                    <p className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-relaxed text-amber-950">
+                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                      <span>
+                        <strong>发音口型与听辨诀窍：</strong>
+                        {currentCard.item.mouthTip}
+                      </span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="glass-btn-dark inline-flex h-10 shrink-0 items-center rounded-full px-6 text-xs font-semibold text-white"
+                    >
+                      {cursor + 1 >= deck.length ? "查看本轮战报" : "下一组 (Enter) →"}
+                    </button>
+                  </div>
+
+                  <VoiceCompareRecorder
+                    resetKey={`drill-${cursor}-${currentCard.item.id}`}
+                    referenceTexts={
+                      currentCard.item.category === "stress_shift" || audioUnit === "sentence"
+                        ? [currentCard.item.sentenceA, currentCard.item.sentenceB]
+                        : [
+                            cleanSpeechWord(currentCard.item.wordA),
+                            cleanSpeechWord(currentCard.item.wordB),
+                          ]
+                    }
+                    referenceLabel={`原声 ${currentCard.item.wordA} / ${currentCard.item.wordB}`}
+                    accent={accent}
+                    rate={0.92}
+                    compact
+                  />
                 </div>
               )}
 
@@ -613,11 +634,26 @@ export default function MinimalPairsPage() {
                         {item.contrastLabel}
                       </span>
                     </div>
-                    {mastered && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                        <CheckCircle2 className="h-3 w-3" /> 已听准
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveAtlasRecorderId((cur) => (cur === item.id ? null : item.id))
+                        }
+                        className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold transition ${
+                          activeAtlasRecorderId === item.id
+                            ? "bg-[#0066d6] text-white"
+                            : "bg-[#0066d6]/10 text-[#0055b8] hover:bg-[#0066d6]/18"
+                        }`}
+                      >
+                        <Mic className="h-3 w-3" /> {activeAtlasRecorderId === item.id ? "收起录读" : "AB 录读对比"}
+                      </button>
+                      {mastered && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          <CheckCircle2 className="h-3 w-3" /> 已听准
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -656,6 +692,21 @@ export default function MinimalPairsPage() {
                     <strong>辨音口诀：</strong>
                     {item.mouthTip}
                   </p>
+
+                  {activeAtlasRecorderId === item.id && (
+                    <VoiceCompareRecorder
+                      resetKey={`atlas-${item.id}`}
+                      referenceTexts={
+                        item.category === "stress_shift" || audioUnit === "sentence"
+                          ? [item.sentenceA, item.sentenceB]
+                          : [cleanSpeechWord(item.wordA), cleanSpeechWord(item.wordB)]
+                      }
+                      referenceLabel={`原声 ${item.wordA} / ${item.wordB}`}
+                      accent={accent}
+                      rate={0.92}
+                      compact
+                    />
+                  )}
                 </article>
               );
             })}

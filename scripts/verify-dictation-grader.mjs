@@ -597,8 +597,41 @@ assertEq(
   [2, 1, true, true, true]
 );
 
+// === Audio Compare MIME Negotiation & RMS Waveform Helper Cases ===
+const audioCmpMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/audio-compare.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(audioCmpMod.exports, require, audioCmpMod);
+
+const { pickBestRecordingMimeType, computeRmsBarLevels } = audioCmpMod.exports;
+assertEq(
+  "Audio MIME negotiation selects Safari mp4 when webm unavailable and opus when available",
+  [
+    pickBestRecordingMimeType((m) => m === "audio/webm;codecs=opus"),
+    pickBestRecordingMimeType((m) => m === "audio/mp4"),
+    pickBestRecordingMimeType(() => false),
+  ],
+  ["audio/webm;codecs=opus", "audio/mp4", ""]
+);
+
+const silentData = new Array(64).fill(128);
+const loudData = Array.from({ length: 64 }, (_, i) => (i % 2 === 0 ? 220 : 36));
+const silentBars = computeRmsBarLevels(silentData, 8);
+const loudBars = computeRmsBarLevels(loudData, 8);
+assertEq(
+  "RMS waveform visualizer maps silence to baseline 8% and loud voice near 100%",
+  [silentBars.length, silentBars[0], loudBars.length, loudBars[0] >= 85],
+  [8, 8, 8, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 60 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 62 VERIFICATION ASSERTIONS PASSED!");

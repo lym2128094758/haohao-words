@@ -28,6 +28,7 @@ import {
   SpeechRecognitionHandle,
   startBrowserSttSession,
 } from "@/lib/browser-stt";
+import { VoiceCompareRecorder } from "./VoiceCompareRecorder";
 
 export interface ShadowingSentenceItem {
   id?: number | string;
@@ -421,6 +422,23 @@ export default function ShadowingTrainer({
           >
             下一句 <SkipForward className="h-3.5 w-3.5" />
           </button>
+        </div>
+
+        {/* Local Studio Voice Recorder: Native vs. Self A/B Playback */}
+        <div className="mt-4">
+          <VoiceCompareRecorder
+            resetKey={`${index}-${sentence}`}
+            referenceTexts={[sentence]}
+            referenceLabel="原声示范"
+            accent={accent}
+            rate={rate}
+            compact
+            onBeforeRecord={() => {
+              clearTimers();
+              setPaused(true);
+              setStage("idle");
+            }}
+          />
         </div>
 
         {/* Real-Time Pronunciation Alignment & WPM Scorer Drawer */}
