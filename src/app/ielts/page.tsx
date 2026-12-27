@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -44,6 +45,11 @@ import {
 } from "@/lib/markdown-notebook";
 import { useApp } from "@/components/AppShell";
 import { ConnectedSpeechText } from "@/components/ConnectedSpeechText";
+
+const IeltsSpeakingScorer = dynamic(
+  () => import("@/components/IeltsSpeakingScorer").then((m) => m.IeltsSpeakingScorer),
+  { ssr: false }
+);
 
 type HubTab = "overview" | "sentences" | "writing" | "speaking";
 
@@ -1352,6 +1358,13 @@ export default function IeltsCenterPage() {
                 </div>
               )}
             </div>
+
+            {/* Real-Time Speech Transcription, WPM Fluency & Collocation Scorer */}
+            <IeltsSpeakingScorer
+              topicId={activeTopic.id}
+              part={activeTopic.part}
+              collocations={activeTopic.usefulCollocations}
+            />
 
             {/* Band 6 vs Band 7.5 Ideas & Useful Collocations */}
             {showIdeas && (

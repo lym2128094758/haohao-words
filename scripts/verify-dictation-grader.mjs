@@ -542,8 +542,63 @@ assertEq(
   [120, 120, true, true]
 );
 
+// === Speech Shadowing Alignment & IELTS Speaking Fluency Scorer Cases ===
+console.log("\n=== Speech Shadowing & IELTS Speaking Scorer Verification ===");
+const speechMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/speech-scorer.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(speechMod.exports, require, speechMod);
+
+const { scoreShadowingSpeech, scoreIeltsSpeakingResponse } = speechMod.exports;
+
+const shRes = scoreShadowingSpeech(
+  "White sheep grazed peacefully across the quiet green valley.",
+  "White ship grazed peacefully across the green valley",
+  3.33
+);
+assertEq(
+  "Shadowing scorer pinpoints substituted 'sheep->ship', omitted 'quiet', and ideal WPM",
+  [
+    shRes.matchedCount,
+    shRes.substitutedCount,
+    shRes.omittedCount,
+    shRes.alignment.find((t) => t.expected === "sheep")?.status,
+    shRes.alignment.find((t) => t.expected === "quiet")?.status,
+    shRes.paceStatus,
+  ],
+  [7, 1, 1, "substituted", "omitted", "ideal"]
+);
+
+const spkRes = scoreIeltsSpeakingResponse(
+  "Personally, living abroad really helped broaden my horizons. For instance, I had to strike a balance between demanding research and social life. Um, actually, that being said, independent study ultimately improved my resilience and practical communication skills across diverse campus communities.",
+  18,
+  [
+    { phrase: "broaden one's horizons", meaning: "开阔眼界" },
+    { phrase: "strike a balance", meaning: "取得平衡" },
+    { phrase: "once in a blue moon", meaning: "千载难逢" },
+  ],
+  "Part 1"
+);
+assertEq(
+  "IELTS Speaking scorer detects collocations, fillers, discourse markers & ideal pace",
+  [
+    spkRes.matchedCollocations.length,
+    spkRes.missedCollocations.length,
+    spkRes.fillerCount >= 2,
+    spkRes.discourseMarkers.includes("personally") && spkRes.discourseMarkers.includes("for instance"),
+    spkRes.paceStatus === "ideal",
+  ],
+  [2, 1, true, true, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 58 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 60 VERIFICATION ASSERTIONS PASSED!");
