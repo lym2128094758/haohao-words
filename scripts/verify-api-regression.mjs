@@ -59,6 +59,7 @@ async function main() {
     "/flashcards",
     "/statistics",
     "/login",
+    "/admin",
     "/vocabulary/ielts-high",
   ];
 

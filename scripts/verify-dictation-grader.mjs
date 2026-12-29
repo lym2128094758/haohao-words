@@ -742,8 +742,37 @@ assertEq(
   [true, true, true, true, "my-quant-bot-v2"]
 );
 
+// === Client Batch JSON Importer Parser Verification Cases ===
+const memClientMod = { exports: {} };
+new Function(
+  "exports",
+  "require",
+  "module",
+  ts.transpileModule(
+    fs.readFileSync(path.resolve(process.cwd(), "src/lib/agent-memory-client.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+  ).outputText
+)(memClientMod.exports, require, memClientMod);
+
+const { parseBatchMemoryInput } = memClientMod.exports;
+const fencedBatch = parseBatchMemoryInput(
+  'Here is the export:\n```json\n[\n  {"slug":"alpha-bot","name":"Alpha Bot","summary":"Auto trading bot"},\n  {"action":"append_entry","project":"alpha-bot","title":"Init","content":"v1 done"},\n  {"action":"add_exclusion","text":"No dark patterns"}\n]\n```'
+);
+assertEq(
+  "Batch JSON parser strips markdown code fences and infers project, entry & constraint counts",
+  [fencedBatch.ok, fencedBatch.projectCount, fencedBatch.entryCount, fencedBatch.constraintCount, fencedBatch.unknownCount],
+  [true, 1, 1, 1, 0]
+);
+
+const badBatch = parseBatchMemoryInput("{not valid json");
+assertEq(
+  "Batch JSON parser rejects malformed JSON cleanly without throwing",
+  [badBatch.ok, Boolean(badBatch.error)],
+  [false, true]
+);
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} assertions failed.`);
   process.exit(1);
 }
-console.log("\nALL 66 VERIFICATION ASSERTIONS PASSED!");
+console.log("\nALL 68 VERIFICATION ASSERTIONS PASSED!");

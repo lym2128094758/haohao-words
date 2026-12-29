@@ -551,6 +551,113 @@ export function recordSharedMemoryConstraint(
   });
 }
 
+export function removeSharedMemoryConstraint(
+  kind: "preference" | "exclusion",
+  text: string
+): { deleted: boolean; doc: SharedMemoryDocument } {
+  const target = String(text || "").trim();
+  const doc = loadSharedMemory();
+  const list = kind === "exclusion" ? doc.exclusions || [] : doc.preferences || [];
+  const next = list.filter((item) => item !== target);
+  if (next.length === list.length) return { deleted: false, doc };
+  const updated = saveSharedMemory({
+    ...doc,
+    ...(kind === "exclusion" ? { exclusions: next } : { preferences: next }),
+  });
+  return { deleted: true, doc: updated };
+}
+
+export interface BatchImportReport {
+  imported_projects: string[];
+  imported_entries: string[];
+  added_preferences: number;
+  added_exclusions: number;
+  skipped: { index: number; reason: string }[];
+  project_count: number;
+  total_entries: number;
+  updated_at: string;
+}
+
+export function batchImportSharedMemory(
+  rawItems: any[],
+  defaultAuthor = "batch-import"
+): BatchImportReport {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    throw new Error("批量导入数据必须是非空数组");
+  }
+  if (rawItems.length > 60) {
+    throw new Error("单次批量导入最多支持 60 条项目或笔记");
+  }
+
+  const imported_projects: string[] = [];
+  const imported_entries: string[] = [];
+  let added_preferences = 0;
+  let added_exclusions = 0;
+  const skipped: { index: number; reason: string }[] = [];
+
+  for (let i = 0; i < rawItems.length; i++) {
+    const item = rawItems[i];
+    if (!item || typeof item !== "object") {
+      skipped.push({ index: i, reason: "非合法 JSON 对象" });
+      continue;
+    }
+
+    // Infer action smoothly when web AIs omit "action"
+    const rawAction = String(
+      item.action ||
+        (item.slug && item.name ? "upsert_project" : item.title && item.content ? "append_entry" : "")
+    )
+      .trim()
+      .toLowerCase();
+
+    try {
+      if (rawAction === "upsert_project") {
+        const res = upsertSharedProject({
+          ...item,
+          owner_agent: item.owner_agent || item.author_agent || defaultAuthor,
+        });
+        imported_projects.push(res.project.slug);
+      } else if (rawAction === "append_entry") {
+        const res = appendSharedMemoryEntry({
+          title: item.title,
+          content: item.content,
+          project: item.project,
+          category: item.category,
+          author_agent: item.author_agent || defaultAuthor,
+          tags: item.tags,
+          commit_sha: item.commit_sha,
+          files: item.files,
+        });
+        imported_entries.push(res.entry.id);
+      } else if (rawAction === "add_preference" || rawAction === "add_exclusion") {
+        const kind = rawAction === "add_exclusion" ? "exclusion" : "preference";
+        recordSharedMemoryConstraint(kind, item.text || item.content, item.author_agent || defaultAuthor);
+        if (kind === "exclusion") added_exclusions += 1;
+        else added_preferences += 1;
+      } else {
+        skipped.push({
+          index: i,
+          reason: "无法识别 action（需要 upsert_project / append_entry / add_preference / add_exclusion）",
+        });
+      }
+    } catch (err: any) {
+      skipped.push({ index: i, reason: err?.message || "写入失败" });
+    }
+  }
+
+  const latest = loadSharedMemory();
+  return {
+    imported_projects,
+    imported_entries,
+    added_preferences,
+    added_exclusions,
+    skipped,
+    project_count: Object.keys(latest.projects || {}).length,
+    total_entries: (latest.entries || []).length,
+    updated_at: latest.updated_at,
+  };
+}
+
 export function searchSharedMemory(
   doc: SharedMemoryDocument,
   query: string,

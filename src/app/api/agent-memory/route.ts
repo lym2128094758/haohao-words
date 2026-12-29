@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getStorageEngineStatus, readDb } from "@/lib/db";
 import {
   appendSharedMemoryEntry,
+  batchImportSharedMemory,
   containsSensitiveSecret,
   deleteSharedMemoryEntry,
   deleteSharedProject,
   loadSharedMemory,
   recordSharedMemoryConstraint,
+  removeSharedMemoryConstraint,
   renderSharedMemoryMarkdown,
   saveSharedMemory,
   searchSharedMemory,
@@ -17,7 +19,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const MAX_POST_BYTES = 131072;
+const MAX_POST_BYTES = 262144;
 
 export async function GET(req: NextRequest) {
   const auth = verifyAgentMemoryAccess(req, false);
@@ -127,7 +129,7 @@ export async function POST(req: NextRequest) {
   const rawText = await req.text();
   if (Buffer.byteLength(rawText, "utf8") > MAX_POST_BYTES) {
     return NextResponse.json(
-      { success: false, error: { code: "PAYLOAD_TOO_LARGE", message: "单次写入大小不得超过 128KB" } },
+      { success: false, error: { code: "PAYLOAD_TOO_LARGE", message: "单次写入大小不得超过 256KB" } },
       { status: 413 }
     );
   }
@@ -142,9 +144,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const action = String(body?.action || "append_entry").trim();
+  // Allow pasting a raw JSON array directly for batch_import
+  const isRawArray = Array.isArray(body);
+  const action = isRawArray ? "batch_import" : String(body?.action || "append_entry").trim();
 
   try {
+    if (action === "batch_import") {
+      const items = isRawArray ? body : body.items;
+      const report = batchImportSharedMemory(items, body?.author_agent || auth.actor);
+      return NextResponse.json({
+        success: true,
+        data: { action: "batch_import", ...report },
+      });
+    }
+
     if (action === "upsert_project") {
       const { doc, project } = upsertSharedProject({
         slug: body.slug,
@@ -312,6 +325,36 @@ export async function DELETE(req: NextRequest) {
         remaining_projects: Object.keys(res.doc.projects || {}).length,
         updated_at: res.doc.updated_at,
       },
+    });
+  }
+
+  const prefToRemove = (req.nextUrl.searchParams.get("preference") || "").trim();
+  if (prefToRemove) {
+    const res = removeSharedMemoryConstraint("preference", prefToRemove);
+    if (!res.deleted) {
+      return NextResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "未找到对应全局偏好条目" } },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({
+      success: true,
+      data: { removed_preference: prefToRemove, remaining: res.doc.preferences.length },
+    });
+  }
+
+  const exclToRemove = (req.nextUrl.searchParams.get("exclusion") || "").trim();
+  if (exclToRemove) {
+    const res = removeSharedMemoryConstraint("exclusion", exclToRemove);
+    if (!res.deleted) {
+      return NextResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "未找到对应拒绝红线条目" } },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({
+      success: true,
+      data: { removed_exclusion: exclToRemove, remaining: res.doc.exclusions.length },
     });
   }
 

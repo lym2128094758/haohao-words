@@ -129,7 +129,8 @@ function isGuestBrowsablePath(pathname: string): boolean {
     pathname.startsWith("/polysemy") ||
     pathname.startsWith("/minimal-pairs") ||
     pathname.startsWith("/guides") ||
-    pathname.startsWith("/ielts")
+    pathname.startsWith("/ielts") ||
+    pathname.startsWith("/admin")
   ) {
     return true;
   }
@@ -1136,7 +1137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <div className="space-y-2 border-t border-black/[0.06] pt-3 text-xs">
                 <p className="text-[11px] font-medium text-[#8e8e93]">更多工具与管理</p>
-                <div className={`grid gap-1.5 ${user?.role === "admin" ? "grid-cols-3" : "grid-cols-2"}`}>
+                <div className="grid grid-cols-3 gap-1.5">
                   <Link
                     href="/ai-memory"
                     onClick={() => setSettingsOpen(false)}
@@ -1151,15 +1152,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     <Command className="h-3.5 w-3.5 text-[#0066d6]" /> 快捷查词
                   </Link>
-                  {user?.role === "admin" && (
-                    <Link
-                      href="/admin"
-                      onClick={() => setSettingsOpen(false)}
-                      className="glass-pill inline-flex h-9 items-center justify-center gap-1 rounded-xl text-[#1d1d1f]"
-                    >
-                      <Settings className="h-3.5 w-3.5 text-[#52525b]" /> 系统管理
-                    </Link>
-                  )}
+                  <Link
+                    href="/admin"
+                    onClick={() => setSettingsOpen(false)}
+                    className="glass-pill inline-flex h-9 items-center justify-center gap-1 rounded-xl text-[#1d1d1f]"
+                  >
+                    <Settings className="h-3.5 w-3.5 text-[#52525b]" /> {user?.role === "admin" ? "管理/记忆" : "记忆中枢"}
+                  </Link>
                 </div>
                 <div className="flex justify-end pt-2">
                   <button
